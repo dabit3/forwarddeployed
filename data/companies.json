@@ -2319,6 +2319,11 @@
     "name": "Summation"
   },
   {
+    "ats": "ashby",
+    "slug": "superdial",
+    "name": "SuperDial"
+  },
+  {
     "ats": "lever",
     "slug": "supermove",
     "name": "Supermove"
