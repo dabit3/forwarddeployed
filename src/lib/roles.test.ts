@@ -58,6 +58,18 @@ test("filters by place, company and words", () => {
   assert.equal(filterRoles(roles, { q: "beta" })[0].company, "Beta");
 });
 
+test("hyphenated and spaced terms match the same roles", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1" }),
+    job({ id: "acme/2", title: "Staff Forward-Deployed Engineer" }),
+    job({ id: "acme/3", title: "Staff Forward Engineer" }),
+  ]);
+  const spaced = filterRoles(roles, { q: "forward deployed engineer" });
+  assert.equal(spaced.length, 2);
+  assert.deepEqual(filterRoles(roles, { q: "forward-deployed engineer" }), spaced);
+  assert.deepEqual(filterRoles(roles, { q: "forward‑deployed engineer" }), spaced);
+});
+
 test("formats dates like the archive list", () => {
   assert.equal(formatDate("2026-10-05T12:00:00Z"), "Oct 5 2026");
   assert.equal(formatDate(null), "");
