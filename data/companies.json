@@ -11,6 +11,11 @@
   },
   {
     "ats": "greenhouse",
+    "slug": "6sense",
+    "name": "6sense"
+  },
+  {
+    "ats": "greenhouse",
     "slug": "8451",
     "name": "84.51°"
   },
@@ -443,6 +448,11 @@
     "ats": "greenhouse",
     "slug": "chaosindustries",
     "name": "CHAOS Industries"
+  },
+  {
+    "ats": "ashby",
+    "slug": "chartahealth",
+    "name": "Charta Health"
   },
   {
     "ats": "lever",
@@ -2041,6 +2051,11 @@
     "ats": "greenhouse",
     "slug": "sandtechholdingslimited",
     "name": "Sand Tech Holdings Limited"
+  },
+  {
+    "ats": "ashby",
+    "slug": "sapien",
+    "name": "Sapien"
   },
   {
     "ats": "greenhouse",
