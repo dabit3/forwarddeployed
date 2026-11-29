@@ -105,7 +105,7 @@ export function groupRoles(jobs: Job[]): Role[] {
 export function filterRoles(roles: Role[], f: Filters): Role[] {
   const words = (f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean).map((word) => ({
     word,
-    parts: word.split(/(?<=[\p{L}\p{N}])[-‐‑](?=[\p{L}\p{N}])/u),
+    parts: word.split(/[-‐‑]+/).filter(Boolean),
   }));
   let narrowed = false;
   const result = roles.flatMap((r) => {
