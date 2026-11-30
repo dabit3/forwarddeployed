@@ -1778,6 +1778,11 @@
     "name": "Phoebe"
   },
   {
+    "ats": "ashby",
+    "slug": "phylo",
+    "name": "Phylo"
+  },
+  {
     "slug": "physicalintelligence",
     "ats": "ashby",
     "name": "Physical Intelligence"
@@ -1881,6 +1886,11 @@
     "ats": "greenhouse",
     "slug": "pvminc",
     "name": "PVM"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "qualifieddigital",
+    "name": "Qualified Digital"
   },
   {
     "ats": "ashby",
