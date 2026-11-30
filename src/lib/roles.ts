@@ -103,16 +103,21 @@ export function groupRoles(jobs: Job[]): Role[] {
 }
 
 export function filterRoles(roles: Role[], f: Filters): Role[] {
-  const words = (f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const words = (f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean).map((word) => ({
+    word,
+    parts: word.split(/[-‐‑]+/).filter(Boolean),
+  }));
   let narrowed = false;
   const result = roles.flatMap((r) => {
     if (f.company && r.companySlug !== f.company) return [];
     if (!f.place && !words.length) return [r];
     const postings = r.postings.filter((p) => {
       if (f.place && !p.places.includes(f.place)) return false;
-      return words.every((w) => p.text.includes(w) || (
-        locationWords(w).length > 0 && locationWords(w).every((part) => p.locationWords.includes(part))
-      ));
+      const matches = (word: string) => {
+        const place = locationWords(word);
+        return p.text.includes(word) || (place.length > 0 && place.every((part) => p.locationWords.includes(part)));
+      };
+      return words.every(({ word, parts }) => matches(word) || (parts.length > 1 && parts.every(matches)));
     });
     if (!postings.length) return [];
     if (postings.length === r.postings.length) return [r];
