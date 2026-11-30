@@ -1579,6 +1579,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "newform",
+    "name": "NewForm"
+  },
+  {
+    "ats": "ashby",
     "slug": "nexxa",
     "name": "Nexxa.AI"
   },
@@ -2252,6 +2257,11 @@
     "ats": "ashby",
     "slug": "specter",
     "name": "Specter"
+  },
+  {
+    "ats": "ashby",
+    "slug": "Spectral Labs",
+    "name": "Spectral Labs"
   },
   {
     "ats": "ashby",
