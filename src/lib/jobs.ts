@@ -4,7 +4,7 @@ import { cache } from "react";
 import sanitizeHtml from "sanitize-html";
 import companiesData from "../../data/companies.json";
 import { fetchBoard, fetchGreenhouseDescription, isForwardDeployedEngineer, resolveApplyUrl, splitPlaces, type Company, type Job } from "./ats";
-import { groupRoles, type Role } from "./roles";
+import { groupRoles, roleTitleKey, type Role } from "./roles";
 
 export const REVALIDATE_SECONDS = 3600;
 const CONCURRENCY = 16;
@@ -63,7 +63,7 @@ async function buildRoles(): Promise<Role[]> {
 const COMPANIES_KEY = createHash("sha1").update(JSON.stringify(companies)).digest("hex").slice(0, 12);
 
 export const getRoles = cache(async (): Promise<Role[]> => {
-  const roles = await unstable_cache(buildRoles, ["roles-v10-role-display-places", COMPANIES_KEY], {
+  const roles = await unstable_cache(buildRoles, ["roles-v11-punctuation-title-variants", COMPANIES_KEY], {
     revalidate: REVALIDATE_SECONDS,
     tags: ["jobs"],
   })();
@@ -109,7 +109,7 @@ export async function getPosting(companySlug: string, id: string): Promise<Posti
   if (!job) return null;
   let raw = job.descriptionHtml;
   if (!raw && company.ats === "greenhouse") raw = await getGreenhouseDescription(company, id).catch(() => undefined);
-  const key = job.title.toLowerCase().replace(/\s+/g, " ").trim();
-  const siblings = board.filter((j) => j.id !== job.id && j.title.toLowerCase().replace(/\s+/g, " ").trim() === key);
+  const key = roleTitleKey(job.title);
+  const siblings = board.filter((j) => j.id !== job.id && roleTitleKey(j.title) === key);
   return { job: { ...job, url: resolveApplyUrl(company, job) }, html: raw ? clean(raw) : "", siblings };
 }
