@@ -104,6 +104,8 @@ export function groupRoles(jobs: Job[]): Role[] {
       continue;
     }
     role.text.push(text);
+    // Searching the shown title must still match this posting's cities.
+    posting.text += ` ${role.title.toLowerCase()}`;
     role.postings.push(posting);
     role.remote ||= job.remote;
     for (const p of job.places) if (!role.places.includes(p)) role.places.push(p);
