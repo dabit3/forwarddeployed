@@ -190,6 +190,11 @@
     "name": "Armada"
   },
   {
+    "ats": "greenhouse",
+    "slug": "armorcode",
+    "name": "ArmorCode"
+  },
+  {
     "ats": "ashby",
     "slug": "Armory",
     "name": "Armory"
@@ -1181,6 +1186,11 @@
     "ats": "ashby",
     "slug": "Hippocratic AI",
     "name": "Hippocratic AI"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "honeycomb",
+    "name": "Honeycomb.io"
   },
   {
     "ats": "ashby",
