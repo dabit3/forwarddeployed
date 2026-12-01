@@ -47,6 +47,20 @@ body {
   color: var(--color-light-bg);
 }
 
+.skip-link {
+  position: fixed;
+  top: var(--unit-sm);
+  left: var(--unit-sm);
+  z-index: 20;
+  padding: var(--unit-sm) var(--unit-base);
+  background: var(--color-dark-bg);
+  color: var(--color-dark-text);
+}
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+
 /* - Sidebar ------------------------------------------------------- */
 
 .side {

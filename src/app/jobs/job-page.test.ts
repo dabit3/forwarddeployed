@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
+import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
@@ -28,7 +29,8 @@ function loadPage(getPosting: () => Promise<unknown>) {
       if (id === "next/navigation") return { notFound() { notFoundCalls++; throw notFoundError; } };
       if (id === "@/lib/jobs") return { getPosting, getRoles: async () => [], companies: [] };
       if (id === "@/lib/roles") return { formatDate: () => "", postingHref: () => "/" };
-      if (["next/link", "@/components/Sidebar", "@/components/Footer"].includes(id)) return { default: () => null };
+      if (id === "@/components/Sidebar") return { default: () => require("react").createElement("nav") };
+      if (["next/link", "@/components/Footer"].includes(id)) return { default: () => null };
       throw new Error(`Unexpected import: ${id}`);
     },
   });
@@ -61,6 +63,13 @@ test("job page and metadata render a successfully fetched posting", async () => 
   const metadata = await route.metadata({ params }) as { title: string };
   assert.equal(metadata.title, "Forward Deployed Engineer at Acme · Forward Deployed");
   assert.equal(route.notFoundCalls(), 0);
+});
+
+test("job page starts with a skip link to focusable job details", async () => {
+  const route = loadPage(async () => detail);
+  const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
+  assert.match(markup, /^<a href="#job-details" class="skip-link">Skip to job details<\/a>/);
+  assert.match(markup, /<article id="job-details" role="main" tabindex="-1">/);
 });
 
 test("metadata keeps the generic title for a genuinely absent posting", async () => {
