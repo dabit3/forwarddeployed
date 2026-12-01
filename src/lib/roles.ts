@@ -43,6 +43,11 @@ function titleKey(title: string): string {
   return title.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+/** Titles that differ only in punctuation ("Engineer - Startups", "Engineer, Startups") are one role. */
+export function roleTitleKey(title: string): string {
+  return title.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
 function postedTime(r: { postedAt: string | null }): number {
   const t = r.postedAt ? Date.parse(r.postedAt) : NaN;
   return Number.isNaN(t) ? Number.NEGATIVE_INFINITY : t;
@@ -71,7 +76,7 @@ function postingDisplayPlaces(job: Job): string[] {
 export function groupRoles(jobs: Job[]): Role[] {
   const roles = new Map<string, Omit<Role, "href" | "postedAt"> & { text: string[] }>();
   for (const job of jobs) {
-    const key = `${job.companySlug}:${titleKey(job.title)}`;
+    const group = `${job.companySlug}:${roleTitleKey(job.title)}`;
     const text = `${job.location} ${job.team ?? ""}`;
     const posting: RolePosting = {
       places: [...job.places],
@@ -82,10 +87,11 @@ export function groupRoles(jobs: Job[]): Role[] {
       text: `${job.title} ${job.company} ${job.team ?? ""}`.toLowerCase(),
       locationWords: locationWords(`${job.location} ${job.places.join(" ")}`),
     };
-    const role = roles.get(key);
+    const role = roles.get(group);
     if (!role) {
-      roles.set(key, {
-        key,
+      roles.set(group, {
+        // Keep the exact-title key so visitors' saved "seen" roles still match.
+        key: `${job.companySlug}:${titleKey(job.title)}`,
         title: job.title,
         company: job.company,
         companySlug: job.companySlug,
@@ -98,6 +104,8 @@ export function groupRoles(jobs: Job[]): Role[] {
       continue;
     }
     role.text.push(text);
+    // Searching the shown title must still match this posting's cities.
+    posting.text += ` ${role.title.toLowerCase()}`;
     role.postings.push(posting);
     role.remote ||= job.remote;
     for (const p of job.places) if (!role.places.includes(p)) role.places.push(p);

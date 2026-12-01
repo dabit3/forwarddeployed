@@ -49,6 +49,22 @@ test("groups per-city postings into one role", () => {
   assert.equal(acme.postedAt, "2026-10-05T00:00:00Z");
 });
 
+test("folds titles that differ only in punctuation into one role", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1", title: "Applied AI Engineer, Startups", location: "San Francisco", places: ["San Francisco"] }),
+    job({ id: "acme/2", title: "Applied AI Engineer - Startups", places: ["London"] }),
+    job({ id: "acme/3", title: "Lead Forward Deployed Engineer \u2013 Migration (Full-stack)", places: ["Sydney"] }),
+    job({ id: "acme/4", title: "Lead Forward-Deployed Engineer - Migration | Full Stack", places: ["Berlin"] }),
+  ]);
+  assert.equal(roles.length, 2);
+  assert.deepEqual(roles.find((r) => r.title.startsWith("Lead"))!.places, ["Sydney", "Berlin"]);
+  const startups = roles.find((r) => r.title.startsWith("Applied"))!;
+  assert.deepEqual(startups.places, ["San Francisco", "London"]);
+  assert.equal(startups.key, "acme:applied ai engineer, startups");
+  assert.equal(groupRoles([job({ title: "FDE II" }), job({ id: "a/2", title: "FDE I" })]).length, 2);
+  assert.deepEqual(filterRoles(roles, { q: "applied ai engineer, startups london" })[0]?.places, ["London"]);
+});
+
 test("filters by place, company and words", () => {
   const roles = groupRoles([
     job({ id: "a/1", title: "Staff Forward Deployed Engineer" }),
