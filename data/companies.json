@@ -151,6 +151,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "Applied Compute",
+    "name": "Applied Compute"
+  },
+  {
+    "ats": "ashby",
     "slug": "applied",
     "name": "Applied Intuition"
   },
@@ -218,6 +223,11 @@
     "ats": "ashby",
     "slug": "aslan",
     "name": "Aslan"
+  },
+  {
+    "ats": "ashby",
+    "slug": "assembledhq",
+    "name": "Assembled"
   },
   {
     "ats": "greenhouse",
@@ -988,6 +998,11 @@
     "name": "Future"
   },
   {
+    "ats": "lever",
+    "slug": "gausslabs",
+    "name": "Gauss Labs"
+  },
+  {
     "ats": "ashby",
     "slug": "gc-ai",
     "name": "GC AI"
@@ -1593,6 +1608,11 @@
     "name": "NICE"
   },
   {
+    "ats": "lever",
+    "slug": "nitra",
+    "name": "Nitra"
+  },
+  {
     "ats": "ashby",
     "slug": "noda-ai",
     "name": "NODA AI"
@@ -1731,6 +1751,11 @@
     "slug": "parloa",
     "ats": "ashby",
     "name": "Parloa"
+  },
+  {
+    "ats": "lever",
+    "slug": "paytm",
+    "name": "Paytm"
   },
   {
     "ats": "greenhouse",
