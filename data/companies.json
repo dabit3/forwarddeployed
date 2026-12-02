@@ -245,6 +245,11 @@
     "name": "Assort Health"
   },
   {
+    "ats": "ashby",
+    "slug": "atomic-supply",
+    "name": "Atomic"
+  },
+  {
     "slug": "attio",
     "ats": "ashby",
     "name": "Attio"
@@ -1311,6 +1316,11 @@
     "ats": "ashby",
     "slug": "langchain",
     "name": "LangChain"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "launchdarkly",
+    "name": "LaunchDarkly"
   },
   {
     "ats": "ashby",
