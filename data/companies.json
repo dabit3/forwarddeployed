@@ -1336,6 +1336,11 @@
   },
   {
     "ats": "greenhouse",
+    "slug": "lightningai",
+    "name": "Lightning AI"
+  },
+  {
+    "ats": "greenhouse",
     "slug": "lilasciences",
     "name": "Lila Sciences"
   },
@@ -2589,6 +2594,11 @@
     "ats": "ashby",
     "slug": "v7labs.com",
     "name": "V7"
+  },
+  {
+    "ats": "lever",
+    "slug": "valarian",
+    "name": "Valarian Technologies Limited"
   },
   {
     "ats": "lever",
