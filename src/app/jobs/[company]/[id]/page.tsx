@@ -34,8 +34,11 @@ export default async function JobPage({ params }: { params: Params }) {
 
   return (
     <>
+      <a href="#job-details" className="skip-link">
+        Skip to job details
+      </a>
       <Sidebar roles={roles} companies={companies} filters={{}} />
-      <article>
+      <article id="job-details" role="main" tabIndex={-1}>
         <header>
           <Link href="/" className="back">
             All roles
