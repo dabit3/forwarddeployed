@@ -326,6 +326,21 @@ interface GreenhouseJob {
   content?: string;
   departments?: { name: string }[];
   metadata?: { name: string; value: unknown }[] | null;
+  pay_input_ranges?: { min_cents?: number; max_cents?: number; currency_type?: string }[];
+}
+
+/** Pay ranges often repeat per US zone; show one span per currency. */
+function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null {
+  const spans = new Map<string, [number, number]>();
+  for (const r of ranges ?? []) {
+    if (!r.min_cents || !r.max_cents || !r.currency_type) continue;
+    const [min, max] = spans.get(r.currency_type) ?? [Infinity, 0];
+    spans.set(r.currency_type, [Math.min(min, r.min_cents), Math.max(max, r.max_cents)]);
+  }
+  const text = [...spans].map(([currency, [min, max]]) =>
+    min === max ? money(min / 100, currency) : `${money(min / 100, currency)} – ${money(max / 100, currency)}`,
+  );
+  return text.length ? text.join(" / ") : null;
 }
 
 function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
@@ -346,7 +361,7 @@ function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
     remote,
     workplace,
     team: j.departments?.[0]?.name ?? null,
-    compensation: null,
+    compensation: greenhousePay(j.pay_input_ranges),
     url: j.absolute_url,
     postedAt: j.first_published ?? j.updated_at ?? null,
     descriptionHtml: j.content ? decodeEntities(j.content) : undefined,
@@ -436,7 +451,7 @@ export async function fetchBoard(company: Company): Promise<Job[]> {
   const slug = encodeURIComponent(company.slug);
   let jobs: Job[];
   if (company.ats === "greenhouse") {
-    const d = await getJson<{ jobs: GreenhouseJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`);
+    const d = await getJson<{ jobs: GreenhouseJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?pay_transparency=true`);
     jobs = d.jobs.filter((j) => isTitleCandidate(j.title)).map((j) => fromGreenhouse(company, j));
   } else if (company.ats === "lever") {
     const d = await getJson<LeverJob[]>(`https://api.lever.co/v0/postings/${slug}?mode=json`);

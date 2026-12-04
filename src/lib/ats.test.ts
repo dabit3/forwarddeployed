@@ -186,7 +186,7 @@ test("fetches only ambiguous Greenhouse descriptions with bounded concurrency", 
   const details: string[] = [];
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     const url = String(input);
-    if (url.endsWith("/jobs")) return Response.json({ jobs });
+    if (url.endsWith("/jobs?pay_transparency=true")) return Response.json({ jobs });
     const id = url.split("/").at(-1)!;
     details.push(id);
     active++;
@@ -205,7 +205,7 @@ test("fetches only ambiguous Greenhouse descriptions with bounded concurrency", 
 test("a failed Greenhouse detail request does not hide explicit FDE roles", async (t) => {
   const errors = t.mock.method(console, "error", () => {});
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
-    if (String(input).endsWith("/jobs")) return Response.json({ jobs: [
+    if (String(input).endsWith("/jobs?pay_transparency=true")) return Response.json({ jobs: [
       { id: 1, title: "Forward Deployed Software Engineer", absolute_url: "https://example.com/1" },
       { id: 2, title: "Applied AI Engineer", absolute_url: "https://example.com/2" },
     ] });
@@ -305,6 +305,24 @@ test("uses the ATS workplace type separately from the location filters", async (
   assert.deepEqual([hybrid, onSite, ashbyRemote, legacyRemote, locationRemote].map((j) => j.remote), [false, false, true, true, true]);
   const greenhouse = await fetchBoard({ ats: "greenhouse", slug: "example", name: "Example" });
   assert.deepEqual(greenhouse.map((j) => j.workplace), ["On-site", "Remote", "Hybrid", "Hybrid (Travel-Required)"]);
+});
+
+test("shows published Greenhouse pay ranges as compensation", async (t) => {
+  const title = "Forward Deployed Engineer";
+  const url = "https://example.com/job";
+  const zone = (min: number, max: number) => ({ min_cents: min * 100, max_cents: max * 100, currency_type: "USD", title: "Zone Pay Range" });
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    assert.ok(input.includes("pay_transparency=true"));
+    return Response.json({ jobs: [
+      { id: 1, title, absolute_url: url, pay_input_ranges: [{ min_cents: 32000000, max_cents: 40500000, currency_type: "USD" }] },
+      { id: 2, title, absolute_url: url, pay_input_ranges: [zone(182000, 250208), zone(163800, 225187)] },
+      { id: 3, title, absolute_url: url, pay_input_ranges: [zone(150000, 200000), { min_cents: 9000000, max_cents: 12000000, currency_type: "GBP" }] },
+      { id: 4, title, absolute_url: url, pay_input_ranges: [] },
+      { id: 5, title, absolute_url: url },
+    ] });
+  });
+  const jobs = await fetchBoard({ ats: "greenhouse", slug: "example", name: "Example" });
+  assert.deepEqual(jobs.map((j) => j.compensation), ["$320K – $405K", "$164K – $250K", "$150K – $200K / £90K – £120K", null, null]);
 });
 
 test("parses board urls", () => {
