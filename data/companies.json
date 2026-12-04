@@ -30,6 +30,11 @@
     "name": "Accenture Federal Services"
   },
   {
+    "ats": "ashby",
+    "slug": "adelphi-ai",
+    "name": "Adelphi"
+  },
+  {
     "slug": "adyen",
     "ats": "greenhouse",
     "name": "Adyen"
@@ -38,6 +43,11 @@
     "ats": "greenhouse",
     "slug": "agilerobotsse",
     "name": "Agile Robots SE"
+  },
+  {
+    "ats": "ashby",
+    "slug": "agon",
+    "name": "Agon"
   },
   {
     "ats": "lever",
@@ -68,6 +78,11 @@
     "ats": "ashby",
     "slug": "aistudio",
     "name": "AiStudio Artificial Intelligence Technologies"
+  },
+  {
+    "ats": "ashby",
+    "slug": "alembic",
+    "name": "Alembic"
   },
   {
     "ats": "ashby",
@@ -173,6 +188,11 @@
     "ats": "ashby",
     "slug": "Arch",
     "name": "Arch"
+  },
+  {
+    "ats": "ashby",
+    "slug": "arena",
+    "name": "Arena Intelligence"
   },
   {
     "ats": "ashby",
@@ -295,6 +315,11 @@
     "name": "Avoca"
   },
   {
+    "ats": "ashby",
+    "slug": "axion",
+    "name": "Axion"
+  },
+  {
     "ats": "greenhouse",
     "slug": "axon",
     "name": "Axon"
@@ -333,6 +358,11 @@
     "ats": "ashby",
     "slug": "bjakcareer",
     "name": "Bjak"
+  },
+  {
+    "ats": "ashby",
+    "slug": "blaise",
+    "name": "Blaise"
   },
   {
     "ats": "ashby",
@@ -395,9 +425,19 @@
     "name": "Buildkite"
   },
   {
+    "ats": "greenhouse",
+    "slug": "c3iot",
+    "name": "C3 AI"
+  },
+  {
     "slug": "campfire",
     "ats": "ashby",
     "name": "Campfire"
+  },
+  {
+    "ats": "ashby",
+    "slug": "camunda",
+    "name": "Camunda"
   },
   {
     "ats": "ashby",
@@ -523,6 +563,11 @@
     "ats": "ashby",
     "slug": "code-metal",
     "name": "Code Metal"
+  },
+  {
+    "ats": "ashby",
+    "slug": "coder",
+    "name": "Coder"
   },
   {
     "ats": "ashby",
@@ -700,6 +745,11 @@
     "name": "Deepgram"
   },
   {
+    "ats": "ashby",
+    "slug": "deepsetai",
+    "name": "deepset"
+  },
+  {
     "ats": "greenhouse",
     "slug": "defenseunicorns",
     "name": "Defense Unicorns"
@@ -791,6 +841,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "e-source",
+    "name": "E Source"
+  },
+  {
+    "ats": "ashby",
     "slug": "eagle",
     "name": "Eagle"
   },
@@ -841,8 +896,18 @@
   },
   {
     "ats": "ashby",
+    "slug": "endex",
+    "name": "Endex"
+  },
+  {
+    "ats": "ashby",
     "slug": "endgame",
     "name": "Endgame"
+  },
+  {
+    "ats": "ashby",
+    "slug": "enode",
+    "name": "Enode"
   },
   {
     "ats": "greenhouse",
@@ -916,6 +981,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "fireworks",
+    "name": "Fireworks"
+  },
+  {
+    "ats": "ashby",
     "slug": "first-resonance",
     "name": "First Resonance"
   },
@@ -951,6 +1021,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "footprint",
+    "name": "Footprint"
+  },
+  {
+    "ats": "ashby",
     "slug": "forerunner",
     "name": "Forerunner"
   },
@@ -958,6 +1033,11 @@
     "ats": "ashby",
     "slug": "forgd-ai",
     "name": "forgd"
+  },
+  {
+    "ats": "ashby",
+    "slug": "fortreum",
+    "name": "Fortreum"
   },
   {
     "ats": "ashby",
@@ -1075,6 +1155,11 @@
     "name": "Growth Protocol"
   },
   {
+    "ats": "greenhouse",
+    "slug": "guidepoint",
+    "name": "Guidepoint"
+  },
+  {
     "ats": "ashby",
     "slug": "guild",
     "name": "Guild"
@@ -1098,6 +1183,11 @@
     "ats": "greenhouse",
     "slug": "habitathealth",
     "name": "Habitat Health"
+  },
+  {
+    "ats": "ashby",
+    "slug": "hadrian-automation",
+    "name": "Hadrian Automation"
   },
   {
     "slug": "handshake",
@@ -1905,6 +1995,11 @@
     "name": "Protege"
   },
   {
+    "ats": "ashby",
+    "slug": "Protex AI",
+    "name": "Protex AI"
+  },
+  {
     "ats": "lever",
     "slug": "provectus",
     "name": "Provectus"
@@ -1933,6 +2028,11 @@
     "ats": "greenhouse",
     "slug": "raft",
     "name": "Raft"
+  },
+  {
+    "ats": "ashby",
+    "slug": "raindrop",
+    "name": "Raindrop"
   },
   {
     "slug": "ramp",
@@ -1975,9 +2075,19 @@
     "name": "Reflection"
   },
   {
+    "ats": "ashby",
+    "slug": "refoldai",
+    "name": "Refold AI"
+  },
+  {
     "ats": "lever",
     "slug": "regal.ai",
     "name": "Regal"
+  },
+  {
+    "ats": "ashby",
+    "slug": "rematiq-gmbh",
+    "name": "REMATIQ"
   },
   {
     "slug": "render",
@@ -1993,6 +2103,11 @@
     "ats": "lever",
     "slug": "researchinnovations.com",
     "name": "Research Innovations"
+  },
+  {
+    "ats": "ashby",
+    "slug": "resolveai",
+    "name": "ResolveAI"
   },
   {
     "ats": "ashby",
@@ -2232,6 +2347,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "sketchpro",
+    "name": "SketchPro"
+  },
+  {
+    "ats": "ashby",
     "slug": "skypilot",
     "name": "SkyPilot"
   },
@@ -2392,6 +2512,21 @@
   },
   {
     "ats": "ashby",
+    "slug": "tabs",
+    "name": "Tabs"
+  },
+  {
+    "ats": "lever",
+    "slug": "tagup",
+    "name": "Tagup"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "tailscale",
+    "name": "Tailscale"
+  },
+  {
+    "ats": "ashby",
     "slug": "take2",
     "name": "Take2"
   },
@@ -2487,6 +2622,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "thought-machine",
+    "name": "Thought Machine"
+  },
+  {
+    "ats": "ashby",
     "slug": "thread-ai",
     "name": "Thread AI"
   },
@@ -2516,6 +2656,11 @@
     "name": "Total Performance Consulting"
   },
   {
+    "ats": "ashby",
+    "slug": "Transformworks",
+    "name": "Transformworks"
+  },
+  {
     "ats": "greenhouse",
     "slug": "translucent",
     "name": "Translucent"
@@ -2534,6 +2679,11 @@
     "ats": "ashby",
     "slug": "treeswift",
     "name": "Treeswift"
+  },
+  {
+    "ats": "ashby",
+    "slug": "runtrellis",
+    "name": "Trellis AI"
   },
   {
     "ats": "ashby",
@@ -2604,6 +2754,11 @@
     "ats": "lever",
     "slug": "valdera",
     "name": "Valdera"
+  },
+  {
+    "ats": "ashby",
+    "slug": "valkryn",
+    "name": "Valkryn"
   },
   {
     "ats": "ashby",
@@ -2697,6 +2852,11 @@
   },
   {
     "ats": "greenhouse",
+    "slug": "whitetech",
+    "name": "WhiteTech"
+  },
+  {
+    "ats": "greenhouse",
     "slug": "withcoverage",
     "name": "WithCoverage"
   },
@@ -2709,6 +2869,11 @@
     "ats": "greenhouse",
     "slug": "workato",
     "name": "Workato"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "workhelix",
+    "name": "Workhelix"
   },
   {
     "ats": "ashby",
