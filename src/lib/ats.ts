@@ -326,7 +326,7 @@ interface GreenhouseJob {
   content?: string;
   departments?: { name: string }[];
   metadata?: { name: string; value: unknown }[] | null;
-  pay_input_ranges?: { min_cents?: number; max_cents?: number; currency_type?: string }[];
+  pay_input_ranges?: { min_cents?: number; max_cents?: number; currency_type?: string; title?: string }[];
 }
 
 /** Pay ranges often repeat per US zone; show one span per currency. */
@@ -334,11 +334,13 @@ function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null
   const spans = new Map<string, [number, number]>();
   for (const r of ranges ?? []) {
     if (!r.min_cents || !r.max_cents || !r.currency_type) continue;
+    // "Cents" are the currency's minor unit: yen amounts are whole yen.
+    const unit = 10 ** (new Intl.NumberFormat("en-US", { style: "currency", currency: r.currency_type }).resolvedOptions().maximumFractionDigits ?? 2);
     const [min, max] = spans.get(r.currency_type) ?? [Infinity, 0];
-    spans.set(r.currency_type, [Math.min(min, r.min_cents), Math.max(max, r.max_cents)]);
+    spans.set(r.currency_type, [Math.min(min, r.min_cents / unit), Math.max(max, r.max_cents / unit)]);
   }
   const text = [...spans].map(([currency, [min, max]]) =>
-    min === max ? money(min / 100, currency) : `${money(min / 100, currency)} – ${money(max / 100, currency)}`,
+    min === max ? money(min, currency) : `${money(min, currency)} – ${money(max, currency)}`,
   );
   return text.length ? text.join(" / ") : null;
 }
