@@ -332,8 +332,12 @@ interface GreenhouseJob {
 /** Pay ranges often repeat per US zone; show one span per currency. */
 function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null {
   const spans = new Map<string, [number, number]>();
+  const isOte = (r: { title?: string }) => /\b(OTE|on[- ]target)\b/i.test(r.title ?? "");
+  // Base pay and on-target earnings are different numbers; show base when both are published.
+  const hasBase = new Set((ranges ?? []).filter((r) => !isOte(r)).map((r) => r.currency_type));
   for (const r of ranges ?? []) {
     if (!r.min_cents || !r.max_cents || !r.currency_type) continue;
+    if (isOte(r) && hasBase.has(r.currency_type)) continue;
     // "Cents" are the currency's minor unit: yen amounts are whole yen.
     const unit = 10 ** (new Intl.NumberFormat("en-US", { style: "currency", currency: r.currency_type }).resolvedOptions().maximumFractionDigits ?? 2);
     const [min, max] = spans.get(r.currency_type) ?? [Infinity, 0];
