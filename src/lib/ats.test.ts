@@ -318,6 +318,7 @@ test("shows published Greenhouse pay ranges as compensation", async (t) => {
       { id: 2, title, absolute_url: url, pay_input_ranges: [zone(182000, 250208), zone(163800, 225187)] },
       { id: 3, title, absolute_url: url, pay_input_ranges: [zone(150000, 200000), { min_cents: 9000000, max_cents: 12000000, currency_type: "GBP" }] },
       { id: 4, title, absolute_url: url, pay_input_ranges: [] },
+      { id: 9, title, absolute_url: url, pay_input_ranges: [{ min_cents: 5000, max_cents: 5000, currency_type: "USD", title: "Hourly Rate:" }] },
       { id: 7, title, absolute_url: url, pay_input_ranges: [
         { min_cents: 14000000, max_cents: 18500000, currency_type: "USD", title: "On Target Earnings (OTE) based on level of experience" },
         { min_cents: 11200000, max_cents: 14800000, currency_type: "USD", title: "Base Salary based on level of experience" },
@@ -328,7 +329,7 @@ test("shows published Greenhouse pay ranges as compensation", async (t) => {
     ] });
   });
   const jobs = await fetchBoard({ ats: "greenhouse", slug: "example", name: "Example" });
-  assert.deepEqual(jobs.map((j) => j.compensation), ["$320K – $405K", "$164K – $250K", "$150K – $200K / £90K – £120K", null, "$112K – $148K", "$137K – $228K", "¥15M – ¥16M", null]);
+  assert.deepEqual(jobs.map((j) => j.compensation), ["$320K – $405K", "$164K – $250K", "$150K – $200K / £90K – £120K", null, "$50/hr", "$112K – $148K", "$137K – $228K", "¥15M – ¥16M", null]);
 });
 
 test("parses board urls", () => {

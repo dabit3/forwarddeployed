@@ -332,6 +332,7 @@ interface GreenhouseJob {
 /** Pay ranges often repeat per US zone; show one span per currency. */
 function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null {
   const spans = new Map<string, [number, number]>();
+  const hourly = new Set<string>();
   const isOte = (r: { title?: string }) => /\b(OTE|on[- ]target)\b/i.test(r.title ?? "");
   // Base pay and on-target earnings are different numbers; show base when both are published.
   const hasBase = new Set((ranges ?? []).filter((r) => !isOte(r)).map((r) => r.currency_type));
@@ -342,9 +343,10 @@ function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null
     const unit = 10 ** (new Intl.NumberFormat("en-US", { style: "currency", currency: r.currency_type }).resolvedOptions().maximumFractionDigits ?? 2);
     const [min, max] = spans.get(r.currency_type) ?? [Infinity, 0];
     spans.set(r.currency_type, [Math.min(min, r.min_cents / unit), Math.max(max, r.max_cents / unit)]);
+    if (/\bhour(ly)?\b/i.test(r.title ?? "")) hourly.add(r.currency_type);
   }
   const text = [...spans].map(([currency, [min, max]]) =>
-    min === max ? money(min, currency) : `${money(min, currency)} – ${money(max, currency)}`,
+    (min === max ? money(min, currency) : `${money(min, currency)} – ${money(max, currency)}`) + (hourly.has(currency) ? "/hr" : ""),
   );
   return text.length ? text.join(" / ") : null;
 }
