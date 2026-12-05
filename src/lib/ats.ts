@@ -263,7 +263,9 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
         for (const country of countries) out.add(country);
         continue;
       }
-      const locality = part.replace(/\s+[-–]\s*remote$/i, "");
+      const locality = part
+        .replace(/^remote\s*[-–]\s*(?=(?:washington,?\s+)?d\.?c\.?$)/i, "")
+        .replace(/\s+[-–]\s*remote$/i, "");
       const place = normalizePlace(locality);
       if (place) out.add(place);
       if (includeDerivedCountries || !place || place === "Remote") {

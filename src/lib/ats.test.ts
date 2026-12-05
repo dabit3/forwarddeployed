@@ -249,6 +249,12 @@ test("uses geographic filter labels instead of employer and workplace labels", (
   assert.deepEqual(splitPlaces(["Virginia"], false), ["Virginia", "United States"]);
 });
 
+test("preserves an explicit Washington, DC location alongside statewide locations", () => {
+  assert.deepEqual(splitPlaces(["Maryland; Remote - Washington D.C."], true), ["Maryland", "United States", "Remote", "Washington, DC"]);
+  assert.deepEqual(splitPlaces(["Remote - Washington, D.C."], true), ["Remote", "Washington, DC", "United States"]);
+  assert.deepEqual(splitPlaces(["Maryland; Virginia"], false), ["Maryland", "United States", "Virginia"]);
+});
+
 test("normalizes country-coded cities and remote regions", () => {
   assert.deepEqual(splitPlaces(["GB-London"], false), ["London", "United Kingdom"]);
   assert.deepEqual(splitPlaces(["JP-Tokyo"], false), ["Tokyo", "Japan"]);
