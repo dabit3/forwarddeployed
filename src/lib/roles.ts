@@ -120,6 +120,7 @@ export function groupRoles(jobs: Job[]): Role[] {
 }
 
 export function filterRoles(roles: Role[], f: Filters): Role[] {
+  const placeFilter = f.place?.toLowerCase();
   const words = (f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean).map((word) => ({
     word,
     parts: word.split(/[-‐‑]+/).filter(Boolean),
@@ -127,9 +128,9 @@ export function filterRoles(roles: Role[], f: Filters): Role[] {
   let narrowed = false;
   const result = roles.flatMap((r) => {
     if (f.company && r.companySlug !== f.company) return [];
-    if (!f.place && !words.length) return [r];
+    if (!placeFilter && !words.length) return [r];
     const postings = r.postings.filter((p) => {
-      if (f.place && !p.places.includes(f.place)) return false;
+      if (placeFilter && !p.places.some((place) => place.toLowerCase() === placeFilter)) return false;
       const matches = (word: string) => {
         const place = locationWords(word);
         return p.text.includes(word) || (place.length > 0 && place.every((part) => p.locationWords.includes(part)));
@@ -160,10 +161,18 @@ export function filtersHref(f: Filters): string {
   return qs ? `/?${qs}` : "/";
 }
 
-export function filtersFromSearch(search: string): Filters {
+export function filtersFromSearch(search: string, roles: Role[] = []): Filters {
   const p = new URLSearchParams(search);
   const one = (k: string) => p.get(k)?.trim() || undefined;
-  const filters: Filters = { place: one("place"), company: one("company"), q: one("q") };
+  let place = one("place") ?? one("location");
+  if (place) {
+    const places = new Set(roles.flatMap((role) => role.places));
+    if (!places.has(place)) {
+      const key = place.toLowerCase();
+      place = [...places].find((label) => label.toLowerCase() === key) ?? place;
+    }
+  }
+  const filters: Filters = { place, company: one("company"), q: one("q") };
   if (one("sort") === "newest") filters.sort = "newest";
   return filters;
 }

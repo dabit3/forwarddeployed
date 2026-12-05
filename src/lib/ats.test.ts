@@ -220,7 +220,7 @@ test("normalizes places", () => {
   assert.deepEqual(splitPlaces(["San Francisco, CA; New York City, NY"], false), ["San Francisco", "United States", "New York"]);
   assert.deepEqual(splitPlaces(["Remote - US"], false), ["Remote", "United States"]);
   assert.deepEqual(splitPlaces(["London, United Kingdom"], true), ["London", "United Kingdom", "Remote"]);
-  assert.deepEqual(splitPlaces(["Maryland; Virginia; Washington, D.C."], false), ["Washington, DC", "United States"]);
+  assert.deepEqual(splitPlaces(["Maryland; Virginia; Washington, D.C."], false), ["Maryland", "United States", "Virginia", "Washington, DC"]);
   assert.deepEqual(splitPlaces(["US-CA-Menlo Park"], false), ["San Francisco", "United States"]);
   assert.deepEqual(splitPlaces(["Austin"], false), ["Austin", "United States"]);
   assert.deepEqual(splitPlaces(["Munich, Bavaria, Germany"], false), ["Munich", "Germany"]);
@@ -236,6 +236,23 @@ test("normalizes locations with hybrid and on-site qualifiers", () => {
   assert.deepEqual(splitPlaces(["Colorado Springs - ONSITE"], false), ["Colorado Springs"]);
   assert.deepEqual(splitPlaces(["San Mateo On-site"], false), ["San Mateo"]);
   assert.deepEqual(splitPlaces(["On-site"], false), []);
+});
+
+test("uses geographic filter labels instead of employer and workplace labels", () => {
+  assert.deepEqual(splitPlaces(["Credal HQ (Brooklyn, NY)"], false), ["New York", "United States"]);
+  assert.deepEqual(splitPlaces(["Acme Office (Seattle, WA)"], false), ["Seattle", "United States"]);
+  assert.deepEqual(splitPlaces(["New York Office (Hybrid)"], false), ["New York", "United States"]);
+  assert.deepEqual(splitPlaces(["Greater San Francisco Area"], false), ["San Francisco", "United States"]);
+  assert.deepEqual(splitPlaces(["CANADA; Canada; MEXICO"], false), ["Canada", "Mexico"]);
+  assert.deepEqual(splitPlaces(["Toronto - Remote"], true), ["Remote", "Toronto", "Canada"]);
+  assert.deepEqual(splitPlaces(["Seattle – Remote"], true), ["Remote", "Seattle", "United States"]);
+  assert.deepEqual(splitPlaces(["Virginia"], false), ["Virginia", "United States"]);
+});
+
+test("preserves an explicit Washington, DC location alongside statewide locations", () => {
+  assert.deepEqual(splitPlaces(["Maryland; Remote - Washington D.C."], true), ["Maryland", "United States", "Remote", "Washington, DC"]);
+  assert.deepEqual(splitPlaces(["Remote - Washington, D.C."], true), ["Remote", "Washington, DC", "United States"]);
+  assert.deepEqual(splitPlaces(["Maryland; Virginia"], false), ["Maryland", "United States", "Virginia"]);
 });
 
 test("normalizes country-coded cities and remote regions", () => {

@@ -68,8 +68,8 @@ function savedShown(list: string): Shown {
   return { list, count: saved?.list === list && Number.isInteger(saved.count) ? saved.count : 1 };
 }
 
-function readLocation() {
-  const filters = filtersFromSearch(window.location.search);
+function readLocation(roles: Role[]) {
+  const filters = filtersFromSearch(window.location.search, roles);
   const firstPage = pageFromPath(window.location.pathname);
   const newOnly = window.history.state?.newRolesOnly === true;
   return { filters, firstPage, newOnly, shown: savedShown(roleListKey(filters, firstPage, newOnly)) };
@@ -82,7 +82,7 @@ let hydrated = false;
 // The list renders a page of companies at a time and adds the next as you near the end; each unfiltered
 // page also has its own URL (/page/2, ...), so the "More roles" link is a real link for crawlers.
 export default function Board({ roles, companies, page = 1 }: { roles: Role[]; companies: CompanyName[]; page?: number }) {
-  const [initial] = useState(() => (hydrated ? readLocation() : null));
+  const [initial] = useState(() => (hydrated ? readLocation(roles) : null));
   const [filters, setFilters] = useState<Filters>(initial?.filters ?? {});
   const shownFilters = useDeferredValue(filters);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
@@ -98,7 +98,7 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
   useEffect(() => {
     hydrated = true;
     const read = () => {
-      const v = readLocation();
+      const v = readLocation(roles);
       setFilters(v.filters);
       setFirstPage(v.firstPage);
       setNewOnly(v.newOnly);
@@ -107,7 +107,7 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
     read();
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
-  }, []);
+  }, [roles]);
 
   const select = useCallback((next: Filters, onlyNew = newOnly) => {
     setFilters(next);
