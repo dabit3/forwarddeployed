@@ -925,6 +925,11 @@
     "name": "Eudia"
   },
   {
+    "ats": "ashby",
+    "slug": "euphoric",
+    "name": "Euphoric Global"
+  },
+  {
     "ats": "greenhouse",
     "slug": "purestorage",
     "name": "Everpure"
@@ -1173,6 +1178,11 @@
     "ats": "lever",
     "slug": "gushwork",
     "name": "Gushwork"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "gusto",
+    "name": "Gusto"
   },
   {
     "ats": "ashby",
