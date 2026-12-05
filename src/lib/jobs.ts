@@ -18,7 +18,7 @@ export function getCompany(slug: string): Company | undefined {
 // Bump both board and role cache keys when matching changes: these caches contain filtered data.
 // Re-filtering alone can remove old matches, but cannot recover previously excluded postings.
 async function getBoard(company: Company): Promise<Job[]> {
-  const jobs = await unstable_cache(() => fetchBoard(company), ["board-v7-workplace-qualified-locations", company.ats, company.slug], {
+  const jobs = await unstable_cache(() => fetchBoard(company), ["board-v8-greenhouse-pay", company.ats, company.slug], {
     revalidate: REVALIDATE_SECONDS,
     tags: ["jobs"],
   })();

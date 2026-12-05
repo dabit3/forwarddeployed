@@ -326,6 +326,29 @@ interface GreenhouseJob {
   content?: string;
   departments?: { name: string }[];
   metadata?: { name: string; value: unknown }[] | null;
+  pay_input_ranges?: { min_cents?: number; max_cents?: number; currency_type?: string; title?: string }[];
+}
+
+/** Pay ranges often repeat per US zone; show one span per currency. */
+function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null {
+  const spans = new Map<string, [number, number]>();
+  const hourly = new Set<string>();
+  const isOte = (r: { title?: string }) => /\b(OTE|on[- ]target)\b/i.test(r.title ?? "");
+  // Base pay and on-target earnings are different numbers; show base when both are published.
+  const hasBase = new Set((ranges ?? []).filter((r) => !isOte(r)).map((r) => r.currency_type));
+  for (const r of ranges ?? []) {
+    if (!r.min_cents || !r.max_cents || !r.currency_type) continue;
+    if (isOte(r) && hasBase.has(r.currency_type)) continue;
+    // "Cents" are the currency's minor unit: yen amounts are whole yen.
+    const unit = 10 ** (new Intl.NumberFormat("en-US", { style: "currency", currency: r.currency_type }).resolvedOptions().maximumFractionDigits ?? 2);
+    const [min, max] = spans.get(r.currency_type) ?? [Infinity, 0];
+    spans.set(r.currency_type, [Math.min(min, r.min_cents / unit), Math.max(max, r.max_cents / unit)]);
+    if (/\bhour(ly)?\b/i.test(r.title ?? "")) hourly.add(r.currency_type);
+  }
+  const text = [...spans].map(([currency, [min, max]]) =>
+    (min === max ? money(min, currency) : `${money(min, currency)} – ${money(max, currency)}`) + (hourly.has(currency) ? "/hr" : ""),
+  );
+  return text.length ? text.join(" / ") : null;
 }
 
 function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
@@ -346,7 +369,7 @@ function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
     remote,
     workplace,
     team: j.departments?.[0]?.name ?? null,
-    compensation: null,
+    compensation: greenhousePay(j.pay_input_ranges),
     url: j.absolute_url,
     postedAt: j.first_published ?? j.updated_at ?? null,
     descriptionHtml: j.content ? decodeEntities(j.content) : undefined,
@@ -436,7 +459,7 @@ export async function fetchBoard(company: Company): Promise<Job[]> {
   const slug = encodeURIComponent(company.slug);
   let jobs: Job[];
   if (company.ats === "greenhouse") {
-    const d = await getJson<{ jobs: GreenhouseJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`);
+    const d = await getJson<{ jobs: GreenhouseJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?pay_transparency=true`);
     jobs = d.jobs.filter((j) => isTitleCandidate(j.title)).map((j) => fromGreenhouse(company, j));
   } else if (company.ats === "lever") {
     const d = await getJson<LeverJob[]>(`https://api.lever.co/v0/postings/${slug}?mode=json`);
