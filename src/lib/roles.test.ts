@@ -76,6 +76,20 @@ test("filters by place, company and words", () => {
   assert.equal(filterRoles(roles, { q: "beta" })[0].company, "Beta");
 });
 
+test("keeps shared location filters working when labels change case", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1", location: "Canada", places: ["Canada"] }),
+    job({ id: "acme/2", location: "London", places: ["London"] }),
+  ]);
+  for (const search of ["?place=CANADA", "?location=CANADA"]) {
+    const filters = filtersFromSearch(search, roles);
+    assert.equal(filters.place, "Canada");
+    assert.equal(filterRoles(roles, filters)[0]?.href, "/jobs/acme/1");
+    assert.deepEqual(filterRoles(roles, filtersFromSearch(search)), filterRoles(roles, filters));
+  }
+  assert.equal(filtersFromSearch("?place=London&location=CANADA", roles).place, "London");
+});
+
 test("hyphenated and spaced terms match the same roles", () => {
   const roles = groupRoles([
     job({ id: "acme/1" }),
