@@ -1295,6 +1295,11 @@
     "name": "Hops"
   },
   {
+    "ats": "greenhouse",
+    "slug": "hsogroupbv",
+    "name": "HSO Group B.V."
+  },
+  {
     "ats": "ashby",
     "slug": "hud",
     "name": "hud"
@@ -1413,6 +1418,11 @@
     "ats": "ashby",
     "slug": "laurel",
     "name": "Laurel"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "lazarusenterprises",
+    "name": "Lazarus"
   },
   {
     "ats": "greenhouse",
