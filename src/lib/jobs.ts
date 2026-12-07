@@ -4,12 +4,13 @@ import { cache } from "react";
 import sanitizeHtml from "sanitize-html";
 import companiesData from "../../data/companies.json";
 import { fetchBoard, fetchGreenhouseDescription, isForwardDeployedEngineer, resolveApplyUrl, splitPlaces, type Company, type Job } from "./ats";
+import { activeCompanies, type CompanyRegistryEntry } from "./company-registry";
 import { groupRoles, roleTitleKey, type Role } from "./roles";
 
 export const REVALIDATE_SECONDS = 3600;
 const CONCURRENCY = 16;
 
-export const companies = companiesData as Company[];
+export const companies = activeCompanies(companiesData as CompanyRegistryEntry[]);
 
 export function getCompany(slug: string): Company | undefined {
   return companies.find((c) => c.slug === slug);

@@ -2,6 +2,7 @@
 // verifies each board against its public ATS API, and adds new ones to data/companies.json.
 import { readFile, writeFile } from "node:fs/promises";
 import { fetchBoard, type Company } from "../src/lib/ats.ts";
+import { activeCompanies, type CompanyRegistryEntry } from "../src/lib/company-registry.ts";
 import { discoveryCandidates, type Found } from "../src/lib/discovery.ts";
 import { findFailingBoards, formatFailures } from "../src/lib/health.ts";
 
@@ -105,7 +106,8 @@ function parseFirstJson(text: string): unknown {
   }
 }
 
-const existing = JSON.parse(await readFile(FILE, "utf8")) as Company[];
+const registry = JSON.parse(await readFile(FILE, "utf8")) as CompanyRegistryEntry[];
+const existing = activeCompanies(registry);
 const knownNames = existing.map((c) => c.name);
 
 // Moved or deleted boards fail silently on the site, so report them on every refresh.
@@ -119,7 +121,7 @@ const postings = results.flatMap((r, i) => {
   console.warn(`search "${QUERIES[i]}" failed: ${r.reason}`);
   return [];
 });
-const candidates = discoveryCandidates(postings, existing);
+const candidates = discoveryCandidates(postings, registry);
 console.log(`${candidates.length} new boards to verify`);
 
 const added: Company[] = [];
@@ -138,7 +140,7 @@ await Promise.all(
 );
 
 if (added.length) {
-  const merged = [...existing, ...added].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  const merged = [...registry, ...added].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   await writeFile(FILE, `${JSON.stringify(merged, null, 2)}\n`);
 }
 console.log(`added ${added.length} companies (${existing.length + added.length} total); ${failing.length} failing boards`);

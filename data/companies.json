@@ -2964,5 +2964,185 @@
     "slug": "zoominfo",
     "ats": "greenhouse",
     "name": "ZoomInfo"
+  },
+  {
+    "ats": "ashby",
+    "slug": "altana",
+    "name": "Altana",
+    "rejectionReason": "Duplicate of the listed Altana board (greenhouse/altanaai)."
+  },
+  {
+    "ats": "ashby",
+    "slug": "andercore",
+    "name": "Andercore",
+    "rejectionReason": "Reviewed roles build internal tools, not customer-facing deployments."
+  },
+  {
+    "ats": "ashby",
+    "slug": "arcade-ai",
+    "name": "Arcade",
+    "rejectionReason": "Unrelated lookalike of the listed Arcade board (ashby/arcadeai)."
+  },
+  {
+    "ats": "ashby",
+    "slug": "bubble",
+    "name": "Bubble",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "cais",
+    "name": "CAIS",
+    "rejectionReason": "Reviewed Applied AI Engineer role is internal technology work."
+  },
+  {
+    "ats": "ashby",
+    "slug": "clera",
+    "name": "Clera",
+    "rejectionReason": "Recruiting marketplace, not the direct employer."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "deepintent",
+    "name": "DeepIntent",
+    "rejectionReason": "Reviewed role automates internal commercial operations."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "distantjob",
+    "name": "DistantJob",
+    "rejectionReason": "Staffing agency, not the direct employer."
+  },
+  {
+    "ats": "ashby",
+    "slug": "doctolib",
+    "name": "Doctolib",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "lever",
+    "slug": "esrtreit",
+    "name": "Empire State Realty Trust",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "ashby",
+    "slug": "forward financing",
+    "name": "Forward Financing",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "getnet",
+    "name": "Getnet",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "ashby",
+    "slug": "interplay",
+    "name": "Interplay",
+    "rejectionReason": "Venture studio board lists portfolio roles."
+  },
+  {
+    "ats": "lever",
+    "slug": "jobgether",
+    "name": "Jobgether",
+    "rejectionReason": "Job aggregator, not the direct employer."
+  },
+  {
+    "ats": "ashby",
+    "slug": "level",
+    "name": "Level",
+    "rejectionReason": "Reviewed role is internal AI work."
+  },
+  {
+    "ats": "ashby",
+    "slug": "lightfield",
+    "name": "Lightfield",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "logicalintelligence",
+    "name": "Logical Intelligence",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "lyratechgroup",
+    "name": "Lyra Technology Group",
+    "rejectionReason": "Deploys to its own portfolio companies."
+  },
+  {
+    "ats": "ashby",
+    "slug": "opengov",
+    "name": "OpenGov",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "pathward",
+    "name": "Pathward",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "ashby",
+    "slug": "plaud",
+    "name": "Plaud",
+    "rejectionReason": "Reviewed role automates internal business systems."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "privateequityinsights",
+    "name": "Private Equity Insights",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "redcellpartners",
+    "name": "Red Cell Partners",
+    "rejectionReason": "Venture studio board lists portfolio roles."
+  },
+  {
+    "ats": "ashby",
+    "slug": "shield",
+    "name": "Shield AI",
+    "rejectionReason": "Duplicate of the listed Shield AI board (lever/shieldai)."
+  },
+  {
+    "ats": "ashby",
+    "slug": "squadai",
+    "name": "Squad AI",
+    "rejectionReason": "Reviewed role is internal ML and product engineering."
+  },
+  {
+    "ats": "ashby",
+    "slug": "stackone",
+    "name": "StackOne",
+    "rejectionReason": "Reviewed Sales role scopes deployments rather than engineering them."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "systemstechnologyresearch",
+    "name": "STR",
+    "rejectionReason": "Reviewed STR role is defense R&D, not customer deployment."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "techgrovebybanyansoftware",
+    "name": "Techgrove by Banyan Software",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
+  },
+  {
+    "ats": "ashby",
+    "slug": "true-talent-solutions-partners",
+    "name": "True Talent Solutions",
+    "rejectionReason": "Staffing agency, not the direct employer."
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "zscaler",
+    "name": "Zscaler",
+    "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
   }
 ]
