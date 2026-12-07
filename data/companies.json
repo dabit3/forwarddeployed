@@ -545,6 +545,11 @@
     "name": "Clariti Cloud"
   },
   {
+    "ats": "ashby",
+    "slug": "clark",
+    "name": "Clark"
+  },
+  {
     "ats": "greenhouse",
     "slug": "clear",
     "name": "CLEAR"
@@ -883,6 +888,11 @@
     "slug": "ema",
     "ats": "ashby",
     "name": "Ema"
+  },
+  {
+    "ats": "ashby",
+    "slug": "emanate",
+    "name": "Emanate"
   },
   {
     "ats": "greenhouse",
@@ -1418,6 +1428,11 @@
     "ats": "ashby",
     "slug": "laurel",
     "name": "Laurel"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "layerhealth",
+    "name": "Layer Health"
   },
   {
     "ats": "greenhouse",
