@@ -981,6 +981,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "feathery",
+    "name": "Feathery"
+  },
+  {
+    "ats": "ashby",
     "slug": "Fiducial",
     "name": "Fiducial"
   },
