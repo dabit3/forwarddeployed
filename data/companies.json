@@ -381,6 +381,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "blockstream",
+    "name": "Blockstream"
+  },
+  {
+    "ats": "ashby",
     "slug": "blp-digital",
     "name": "BLP Digital AG"
   },
@@ -985,6 +990,11 @@
     "name": "Feathery"
   },
   {
+    "ats": "greenhouse",
+    "slug": "fermat",
+    "name": "FERMÀT"
+  },
+  {
     "ats": "ashby",
     "slug": "Fiducial",
     "name": "Fiducial"
@@ -1003,6 +1013,11 @@
     "slug": "figma",
     "ats": "greenhouse",
     "name": "Figma"
+  },
+  {
+    "ats": "ashby",
+    "slug": "firecrawl",
+    "name": "Firecrawl"
   },
   {
     "ats": "ashby",
