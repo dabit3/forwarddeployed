@@ -2176,6 +2176,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "Resonance",
+    "name": "Resonance"
+  },
+  {
+    "ats": "ashby",
     "slug": "retell-ai",
     "name": "Retell AI"
   },
