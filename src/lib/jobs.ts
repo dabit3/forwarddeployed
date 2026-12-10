@@ -3,7 +3,7 @@ import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import sanitizeHtml from "sanitize-html";
 import companiesData from "../../data/companies.json";
-import { fetchBoard, fetchGreenhouseDescription, isForwardDeployedEngineer, resolveApplyUrl, splitPlaces, type Company, type Job } from "./ats";
+import { fetchBoard, fetchGreenhouseDescription, isForwardDeployedEngineer, placesForPosting, resolveApplyUrl, type Company, type Job } from "./ats";
 import { activeCompanies, type CompanyRegistryEntry } from "./company-registry";
 import { groupRoles, roleTitleKey, type Role } from "./roles";
 
@@ -19,13 +19,16 @@ export function getCompany(slug: string): Company | undefined {
 // Bump both board and role cache keys when matching changes: these caches contain filtered data.
 // Re-filtering alone can remove old matches, but cannot recover previously excluded postings.
 async function getBoard(company: Company): Promise<Job[]> {
-  const jobs = await unstable_cache(() => fetchBoard(company), ["board-v7-workplace-qualified-locations", company.ats, company.slug], {
+  const jobs = await unstable_cache(() => fetchBoard(company), ["board-v8-greenhouse-pay", company.ats, company.slug], {
     revalidate: REVALIDATE_SECONDS,
     tags: ["jobs"],
   })();
   return jobs
     .filter((j) => isForwardDeployedEngineer(j.title, j.descriptionHtml ?? ""))
-    .map((j) => company.ats === "ashby" ? j : { ...j, places: splitPlaces([j.location], j.remote) });
+    .map((j) => ({
+      ...j,
+      places: placesForPosting(j.location, j.remote, company.ats === "ashby" && Boolean(j.workplace) && !j.remote),
+    }));
 }
 
 async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -64,7 +67,7 @@ async function buildRoles(): Promise<Role[]> {
 const COMPANIES_KEY = createHash("sha1").update(JSON.stringify(companies)).digest("hex").slice(0, 12);
 
 export const getRoles = cache(async (): Promise<Role[]> => {
-  const roles = await unstable_cache(buildRoles, ["roles-v11-punctuation-title-variants", COMPANIES_KEY], {
+  const roles = await unstable_cache(buildRoles, ["roles-v13-location-filter-cleanup", COMPANIES_KEY], {
     revalidate: REVALIDATE_SECONDS,
     tags: ["jobs"],
   })();

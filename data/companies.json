@@ -381,6 +381,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "blockstream",
+    "name": "Blockstream"
+  },
+  {
+    "ats": "ashby",
     "slug": "blp-digital",
     "name": "BLP Digital AG"
   },
@@ -981,6 +986,16 @@
   },
   {
     "ats": "ashby",
+    "slug": "feathery",
+    "name": "Feathery"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "fermat",
+    "name": "FERMÀT"
+  },
+  {
+    "ats": "ashby",
     "slug": "Fiducial",
     "name": "Fiducial"
   },
@@ -998,6 +1013,11 @@
     "slug": "figma",
     "ats": "greenhouse",
     "name": "Figma"
+  },
+  {
+    "ats": "ashby",
+    "slug": "firecrawl",
+    "name": "Firecrawl"
   },
   {
     "ats": "ashby",
@@ -2153,6 +2173,11 @@
     "ats": "ashby",
     "slug": "resolveai",
     "name": "ResolveAI"
+  },
+  {
+    "ats": "ashby",
+    "slug": "Resonance",
+    "name": "Resonance"
   },
   {
     "ats": "ashby",
