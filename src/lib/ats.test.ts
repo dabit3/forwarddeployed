@@ -336,6 +336,8 @@ test("uses an explicit on-site title location instead of a bare Greenhouse Remot
     { ...posting, id: 4, title: `${title} (Onsite - Austin, TX)`, location: { name: "Remote - US" } },
     { ...posting, id: 5, title: `${title} - Remote or Onsite - Boston, MA` },
     { ...posting, id: 6, title: `${title} (Onsite - Boston, MA or Remote)` },
+    { ...posting, id: 7, title: "Forward Deployed Remote Sensing Engineer (Onsite - Denver, CO)" },
+    { ...posting, id: 8, title: `${title} (Onsite/Remote - Denver, CO)` },
   ] }));
   const jobs = await fetchBoard({ ats: "greenhouse", slug: "example", name: "Example" });
   assert.deepEqual(jobs.map(({ location, workplace, remote, places }) => ({ location, workplace, remote, places })), [
@@ -345,10 +347,12 @@ test("uses an explicit on-site title location instead of a bare Greenhouse Remot
     { location: "Remote - US", workplace: undefined, remote: true, places: ["Remote", "United States"] },
     { location: "Remote", workplace: undefined, remote: true, places: ["Remote"] },
     { location: "Remote", workplace: undefined, remote: true, places: ["Remote"] },
+    { location: "Denver, CO", workplace: "On-site", remote: false, places: ["Denver", "United States"] },
+    { location: "Remote", workplace: undefined, remote: true, places: ["Remote"] },
   ]);
   const roles = groupRoles(jobs);
   assert.deepEqual(filterRoles(roles, { place: "Lexington Park" }).map(({ href }) => href), ["/jobs/example/1"]);
-  assert.deepEqual(filterRoles(roles, { place: "Remote" }).map(({ href }) => href).sort(), ["/jobs/example/3", "/jobs/example/4", "/jobs/example/5", "/jobs/example/6"]);
+  assert.deepEqual(filterRoles(roles, { place: "Remote" }).map(({ href }) => href).sort(), ["/jobs/example/3", "/jobs/example/4", "/jobs/example/5", "/jobs/example/6", "/jobs/example/8"]);
 });
 
 test("shows published Greenhouse pay ranges as compensation", async (t) => {

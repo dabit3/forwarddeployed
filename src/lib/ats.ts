@@ -364,10 +364,15 @@ function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null
 function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
   const title = j.title.trim();
   const boardLocation = j.location?.name?.trim() || "";
-  const onsite = /^remote$/i.test(boardLocation) && !/\bremote\b/i.test(title)
+  const onsite = /^remote$/i.test(boardLocation)
     ? /\(on-?site\s*[-–—]\s*([^()]+)\)$|(?:^|\s)on-?site\s*[-–—]\s*([^()]+)$/i.exec(title)
     : null;
-  const onsiteLocation = (onsite?.[1] ?? onsite?.[2])?.trim();
+  const titleLocation = (onsite?.[1] ?? onsite?.[2])?.trim();
+  const remoteOption = onsite && (
+    /\bremote\s*(?:or|and|[/&|])\s*$/i.test(title.slice(0, onsite.index)) ||
+    /(?:\s+(?:or|and)\s+|[/&|]\s*)remote$/i.test(titleLocation ?? "")
+  );
+  const onsiteLocation = remoteOption ? undefined : titleLocation;
   const location = onsiteLocation || boardLocation;
   const locationType = j.metadata?.find((m) => /location type|workplace/i.test(m.name))?.value;
   const remote = !onsiteLocation && (/remote/i.test(location) || (typeof locationType === "string" && /remote/i.test(locationType)));
