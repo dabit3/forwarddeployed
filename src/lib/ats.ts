@@ -364,7 +364,7 @@ function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null
 function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
   const title = j.title.trim();
   const boardLocation = j.location?.name?.trim() || "";
-  const onsite = /^remote$/i.test(boardLocation)
+  const onsite = /^remote$/i.test(boardLocation) && !/\bremote\b/i.test(title)
     ? /\(on-?site\s*[-–—]\s*([^()]+)\)$|(?:^|\s)on-?site\s*[-–—]\s*([^()]+)$/i.exec(title)
     : null;
   const onsiteLocation = (onsite?.[1] ?? onsite?.[2])?.trim();
