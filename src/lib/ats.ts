@@ -153,9 +153,9 @@ export function isForwardDeployedEngineer(title: string, descriptionHtml = ""): 
 }
 
 const PLACE_ALIASES: [RegExp, string][] = [
-  [/^(sf|san francisco.*|bay area|sf bay area|palo alto|mountain view|menlo park|south san francisco)$/i, "San Francisco"],
+  [/^(sf|san francisco.*|greater san francisco area|bay area|sf bay area|palo alto|mountain view|menlo park|south san francisco)$/i, "San Francisco"],
   [/^(nyc|new york.*|ny|brooklyn|manhattan)$/i, "New York"],
-  [/^(washington|washington,? d\.?c\.?|dc|d\.c\.|washington dc.*|arlington|virginia|maryland|reston|mclean)$/i, "Washington, DC"],
+  [/^(washington|washington,? d\.?c\.?|dc|d\.c\.|washington dc.*|arlington|reston|mclean)$/i, "Washington, DC"],
   [/^(london.*)$/i, "London"],
   [/^(seattle.*|bellevue)$/i, "Seattle"],
   [/^(los angeles.*|la|el segundo|santa monica|costa mesa|irvine)$/i, "Los Angeles"],
@@ -169,8 +169,9 @@ export function normalizePlace(raw: string): string | null {
   if (!head || /^(hybrid|on-?site|in-?office|office)$/i.test(head)) return null;
   for (const [re, name] of PLACE_ALIASES) if (re.test(head)) return name;
   if (/^(united states|usa|us|u\.s\.)$/i.test(head)) return "United States";
-  if (/^(united kingdom|uk)$/i.test(head)) return "United Kingdom";
-  return head.replace(/\b(office|hq)\b/gi, "").trim();
+  if (/^uk$/i.test(head)) return "United Kingdom";
+  const place = head.replace(/\b(office|hq)\b/gi, "").trim();
+  return COUNTRY_NAMES.get(place.toLowerCase()) ?? (place || null);
 }
 
 const US_STATE =
@@ -248,7 +249,8 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
   const out = new Set<string>();
   for (const loc of locations) {
     for (const raw of loc.split(/\s*[;|/•]\s*|\s+or\s+/i)) {
-      const geographic = raw.trim().replace(
+      const officeLocation = /\b(?:hq|office)\s*\(([^(),]+,\s*[a-z]{2})\)\s*$/i.exec(raw)?.[1];
+      const geographic = (officeLocation ?? raw).trim().replace(
         /^(?:hybrid|on-?site)(?:\s*[-–:]\s*|\s+|$)|(?:\s*[-–:]\s*|\s+)(?:hybrid|on-?site)$/gi,
         "",
       );
@@ -261,16 +263,24 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
         for (const country of countries) out.add(country);
         continue;
       }
-      const place = normalizePlace(part);
+      const locality = part
+        .replace(/^remote\s*[-–]\s*(?=(?:washington,?\s+)?d\.?c\.?$)/i, "")
+        .replace(/\s+[-–]\s*remote$/i, "");
+      const place = normalizePlace(locality);
       if (place) out.add(place);
       if (includeDerivedCountries || !place || place === "Remote") {
-        const country = region ?? countryOf(part, place);
+        const country = region ?? countryOf(locality, place);
         if (country) out.add(country);
       }
     }
   }
   if (remote) out.add("Remote");
   return [...out];
+}
+
+export function placesForPosting(location: string, remote: boolean, excludeRemote = false): string[] {
+  const places = splitPlaces([location], remote);
+  return excludeRemote ? places.filter((place) => place !== "Remote") : places;
 }
 
 const TIMEOUT_MS = 25_000;
@@ -420,7 +430,7 @@ function fromAshby(company: Company, j: AshbyJob): Job {
     company: company.name,
     companySlug: company.slug,
     location,
-    places: splitPlaces(locations, remote).filter((place) => !workplace || remote || place !== "Remote"),
+    places: placesForPosting(location, remote, Boolean(workplace) && !remote),
     remote,
     workplace,
     team: j.department || j.team || null,
