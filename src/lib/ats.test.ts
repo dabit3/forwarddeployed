@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decodeEntities, fetchBoard, isForwardDeployedEngineer, isInvestorBoard, parseBoardUrl, resolveApplyUrl, splitPlaces } from "./ats.ts";
+import { filterRoles, groupRoles } from "./roles.ts";
 
 test("keeps forward deployed engineering titles", () => {
   for (const t of [
@@ -322,6 +323,28 @@ test("uses the ATS workplace type separately from the location filters", async (
   assert.deepEqual([hybrid, onSite, ashbyRemote, legacyRemote, locationRemote].map((j) => j.remote), [false, false, true, true, true]);
   const greenhouse = await fetchBoard({ ats: "greenhouse", slug: "example", name: "Example" });
   assert.deepEqual(greenhouse.map((j) => j.workplace), ["On-site", "Remote", "Hybrid", "Hybrid (Travel-Required)"]);
+});
+
+test("uses an explicit on-site title location instead of a bare Greenhouse Remote location", async (t) => {
+  const title = "Forward Deployed Engineer";
+  const absolute_url = "https://example.com/job";
+  const posting = { title, absolute_url, location: { name: "Remote" } };
+  t.mock.method(globalThis, "fetch", async () => Response.json({ jobs: [
+    { ...posting, id: 1, title: `${title} (Onsite - Lexington Park, MD)` },
+    { ...posting, id: 2, title: `${title} - On-site – Boston, MA` },
+    { ...posting, id: 3 },
+    { ...posting, id: 4, title: `${title} (Onsite - Austin, TX)`, location: { name: "Remote - US" } },
+  ] }));
+  const jobs = await fetchBoard({ ats: "greenhouse", slug: "example", name: "Example" });
+  assert.deepEqual(jobs.map(({ location, workplace, remote, places }) => ({ location, workplace, remote, places })), [
+    { location: "Lexington Park, MD", workplace: "On-site", remote: false, places: ["Lexington Park", "United States"] },
+    { location: "Boston, MA", workplace: "On-site", remote: false, places: ["Boston", "United States"] },
+    { location: "Remote", workplace: undefined, remote: true, places: ["Remote"] },
+    { location: "Remote - US", workplace: undefined, remote: true, places: ["Remote", "United States"] },
+  ]);
+  const roles = groupRoles(jobs);
+  assert.deepEqual(filterRoles(roles, { place: "Lexington Park" }).map(({ href }) => href), ["/jobs/example/1"]);
+  assert.deepEqual(filterRoles(roles, { place: "Remote" }).map(({ href }) => href).sort(), ["/jobs/example/3", "/jobs/example/4"]);
 });
 
 test("shows published Greenhouse pay ranges as compensation", async (t) => {
