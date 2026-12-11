@@ -651,6 +651,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "concurrence",
+    "name": "Concurrence"
+  },
+  {
+    "ats": "ashby",
     "slug": "condor-software",
     "name": "Condor Software"
   },
