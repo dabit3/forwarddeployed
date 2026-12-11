@@ -846,6 +846,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "dust",
+    "name": "Dust"
+  },
+  {
+    "ats": "ashby",
     "slug": "duvo",
     "name": "Duvo"
   },
@@ -1365,6 +1370,11 @@
     "name": "Intercom"
   },
   {
+    "ats": "ashby",
+    "slug": "ironsite",
+    "name": "Ironsite AI"
+  },
+  {
     "ats": "lever",
     "slug": "istaridigital.ai",
     "name": "Istari Digital"
@@ -1408,6 +1418,11 @@
     "ats": "lever",
     "slug": "keboola",
     "name": "Keboola"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "kenn",
+    "name": "Kenn"
   },
   {
     "ats": "ashby",
