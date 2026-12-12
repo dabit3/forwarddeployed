@@ -137,6 +137,12 @@ test("resolves short codes against geography, never title, team, company or stat
   assert.deepEqual(filterRoles(roles, { q: "FDE SF", place: "Canada" }), []);
 });
 
+test("country aliases also find explicit countries outside the derived place list", () => {
+  const roles = groupRoles([job({ location: "Dubai, United Arab Emirates", places: ["Dubai"] })]);
+  for (const q of ["AE", "UAE"]) assert.deepEqual(filterRoles(roles, { q }), roles);
+  assert.deepEqual(filterRoles(roles, { q: "US" }), []);
+});
+
 test("distinguishes country codes from company suffixes and prepositions", () => {
   const roles = groupRoles([job({ company: "Agile Robots SE" })]);
   assert.deepEqual(filterRoles(roles, { q: "Agile Robots SE" }), roles);

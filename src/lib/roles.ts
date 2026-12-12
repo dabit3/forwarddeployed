@@ -131,9 +131,10 @@ function searchTerm(word: string, index: number, words: string[]): (posting: Rol
   if (token === "fdse") return (p) => /\bfdses?\b|\bforward[\s\p{Pd}]*deployed[\s\p{Pd}]+software\b/u.test(p.text);
   const alias = searchPlaceAlias(token);
   if (alias) {
+    const geography = locationWords(alias);
     // A company suffix in "Agile Robots SE" isn't a request for Sweden.
     const suffix = index > 0 ? ` ${words[index - 1]} ${token}` : undefined;
-    return (p, company) => p.places.includes(alias) ||
+    return (p, company) => geography.every((part) => p.locationWords.includes(part)) ||
       Boolean(suffix && ` ${company.toLowerCase()}`.endsWith(suffix));
   }
   const parts = locationWords(word);
