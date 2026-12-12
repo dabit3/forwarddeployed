@@ -200,6 +200,7 @@ const COUNTRIES: [RegExp, string][] = [
   [/^(brazil|são paulo|sao paulo)$/i, "Brazil"],
   [/^(mexico|mexico city)$/i, "Mexico"],
   [/^(portugal|lisbon)$/i, "Portugal"],
+  [/^(tbilisi|batumi|kutaisi)$/i, "Georgia (country)"],
 ];
 
 const COUNTRY_NAMES = new Map(
@@ -214,7 +215,6 @@ export function isCountry(place: string): boolean {
 /** The country a location is in, so a country filter also covers its cities. */
 export function countryOf(raw: string, place: string | null): string | null {
   if (/^US-[A-Z]{2}-/.test(raw)) return "United States";
-  if (place?.toLowerCase() === "tbilisi") return "Georgia";
   const parts = raw
     .replace(/\(.*?\)/g, "")
     .split(/\s*,\s*|\s+-\s+/)
@@ -231,6 +231,11 @@ export function countryOf(raw: string, place: string | null): string | null {
 
 const REGION_NAMES = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
 
+function regionName(code: string): string | undefined {
+  // Bare "Georgia" is already the US state facet.
+  return code === "GE" ? "Georgia (country)" : REGION_NAMES.of(code);
+}
+
 export function searchPlaceAlias(token: string): string | undefined {
   switch (token) {
     case "sf": return "San Francisco";
@@ -242,7 +247,7 @@ export function searchPlaceAlias(token: string): string | undefined {
   }
   // Don't turn common job terms like AI and ML into Anguilla and Mali.
   if (!/^[a-z]{2}$/.test(token) || /^(ai|ml|pm|qa)$/.test(token)) return undefined;
-  return REGION_NAMES.of(token.toUpperCase());
+  return regionName(token.toUpperCase());
 }
 
 function namedCountries(raw: string): string[] {
@@ -274,7 +279,7 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
         "",
       );
       const [, code, location] = /^([A-Z]{2})-(?![A-Z]{2}-)([A-Z].*?)(?:-Remote)?$/.exec(geographic) ?? [];
-      const region = code && code !== "ZZ" ? REGION_NAMES.of(code) : undefined;
+      const region = code && code !== "ZZ" ? regionName(code) : undefined;
       const part = region ? location : geographic;
       if (/remote/i.test(raw)) out.add("Remote");
       const countries = region ? [] : namedCountries(part);

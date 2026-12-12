@@ -143,7 +143,6 @@ function searchTerm(word: string, index: number, words: string[]): (posting: Rol
       }
       // Prefer indexed countries over loose words in a state like New Mexico.
       if (indexed) return p.places.includes(alias);
-      if (alias === "Georgia" && p.places.includes("United States")) return false;
       return geography.every((part) => p.locationWords.includes(part));
     };
   }

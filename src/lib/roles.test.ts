@@ -165,10 +165,12 @@ test("country codes don't match overlapping US state names", () => {
     job({ id: "acme/1", location: "New Mexico", places: ["New Mexico", "United States"] }),
     job({ id: "acme/2", location: "Georgia", places: ["Georgia", "United States"] }),
     job({ id: "acme/3", location: "Mexico City", places: ["Mexico City", "Mexico"] }),
-    job({ id: "acme/4", location: "Tbilisi, Georgia", places: ["Tbilisi", "Georgia"] }),
+    job({ id: "acme/4", location: "Tbilisi, Georgia; Boston", places: ["Tbilisi", "Georgia (country)", "Boston", "United States"] }),
   ]);
   assert.deepEqual(filterRoles(roles, { q: "MX" })[0].places, ["Mexico City", "Mexico"]);
-  assert.deepEqual(filterRoles(roles, { q: "GE" })[0].places, ["Tbilisi", "Georgia"]);
+  assert.equal(filterRoles(roles, { place: "Georgia" })[0].href, "/jobs/acme/2");
+  assert.equal(filterRoles(roles, { place: "Georgia (country)" })[0].href, "/jobs/acme/4");
+  assert.deepEqual(filterRoles(roles, { q: "GE" })[0].postings.map((p) => p.href), ["/jobs/acme/4"]);
 });
 
 test("distinguishes country codes from company suffixes and prepositions", () => {
