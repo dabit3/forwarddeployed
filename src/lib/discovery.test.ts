@@ -1,6 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import registry from "../../data/companies.json" with { type: "json" };
+import { activeCompanies, type CompanyRegistryEntry } from "./company-registry.ts";
 import { discoveryCandidates } from "./discovery.ts";
+
+const entries = registry as CompanyRegistryEntry[];
+const rejected = entries.filter((entry) => entry.rejectionReason !== undefined);
+
+test("discovery does not re-propose the boards dropped in recent refreshes", () => {
+  const postings = [
+    { company: "Altana", url: "https://jobs.ashbyhq.com/altana/123" },
+    { company: "Andercore", url: "https://jobs.ashbyhq.com/Andercore/123" },
+    { company: "True Talent Solutions", url: "https://jobs.ashbyhq.com/true-talent-solutions-partners/123" },
+    { company: "Clera", url: "https://jobs.ashbyhq.com/Clera/123" },
+    { company: "Interplay", url: "https://jobs.ashbyhq.com/interplay/123" },
+    { company: "Shield AI", url: "https://jobs.ashbyhq.com/shield/123" },
+    { company: "An Eligible Company", url: "https://jobs.ashbyhq.com/eligible-fixture/123" },
+  ];
+
+  assert.deepEqual(discoveryCandidates(postings, entries), [
+    { ats: "ashby", slug: "eligible-fixture", name: "An Eligible Company" },
+  ]);
+});
 
 test("previously rejected boards are not proposed even if search returns them again", () => {
   const postings = [
@@ -14,7 +35,7 @@ test("previously rejected boards are not proposed even if search returns them ag
     { company: "Jobgether", url: "https://jobs.lever.co/jobgether/456" },
   ];
 
-  assert.deepEqual(discoveryCandidates(postings, []), []);
+  assert.deepEqual(discoveryCandidates(postings, rejected), []);
 });
 
 test("rejections match exact board identities, not names or slugs on other ATSs", () => {
@@ -25,10 +46,21 @@ test("rejections match exact board identities, not names or slugs on other ATSs"
       { company: "Another name for Arcade", url: "https://jobs.ashbyhq.com/ArcadeAI/456" },
       { company: "A Different Arcade", url: "https://jobs.lever.co/arcade-ai/123" },
       { company: "Already Listed", url: "https://jobs.lever.co/listed/123" },
-    ], [{ ats: "lever", slug: "listed", name: "Already Listed" }]),
+    ], [...rejected, { ats: "lever", slug: "listed", name: "Already Listed" }]),
     [
       { ats: "ashby", slug: "arcadeai", name: "Arcade" },
       { ats: "lever", slug: "arcade-ai", name: "A Different Arcade" },
     ],
   );
+});
+
+test("recording a review drop in the registry unlists the board without reopening discovery", () => {
+  const listed = { ats: "greenhouse", slug: "listed", name: "Listed" } as const;
+  const dropped = { ats: "ashby", slug: "Dropped", name: "Dropped", rejectionReason: "Internal role" } as const;
+  const registry = [listed, dropped];
+
+  assert.deepEqual(activeCompanies(registry), [listed]);
+  assert.deepEqual(discoveryCandidates([
+    { company: "Renamed", url: "https://jobs.ashbyhq.com/dropped/123" },
+  ], registry), []);
 });
