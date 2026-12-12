@@ -286,6 +286,7 @@ test("indexes each explicitly named country for remote postings", () => {
     "Remote – USA",
     "United States -Remote",
     "Remote (USA - New York City, NY)",
+    "Remote (USA - New York and Boston)",
   ]) {
     assert.deepEqual(splitPlaces([location], false), ["Remote", "United States"], location);
   }
