@@ -362,16 +362,27 @@ function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null
 }
 
 function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
-  const location = j.location?.name?.trim() || "";
+  const title = j.title.trim();
+  const boardLocation = j.location?.name?.trim() || "";
+  const onsite = /^remote$/i.test(boardLocation)
+    ? /\(on-?site\s*[-–—]\s*([^()]+)\)$|(?:^|\s)on-?site\s*[-–—]\s*([^()]+)$/i.exec(title)
+    : null;
+  const titleLocation = (onsite?.[1] ?? onsite?.[2])?.trim();
+  const remoteOption = onsite && (
+    /\bremote\s*(?:or|and|[/&|])\s*$/i.test(title.slice(0, onsite.index)) ||
+    /(?:\s+(?:or|and)\s+|[/&|]\s*)remote$/i.test(titleLocation ?? "")
+  );
+  const onsiteLocation = remoteOption ? undefined : titleLocation;
+  const location = onsiteLocation || boardLocation;
   const locationType = j.metadata?.find((m) => /location type|workplace/i.test(m.name))?.value;
-  const remote = /remote/i.test(location) || (typeof locationType === "string" && /remote/i.test(locationType));
-  const workplace = j.metadata
+  const remote = !onsiteLocation && (/remote/i.test(location) || (typeof locationType === "string" && /remote/i.test(locationType)));
+  const workplace = onsiteLocation ? "On-site" : j.metadata
     ?.filter((m) => /location type|workplace|^work (type|arrangement)$/i.test(m.name.trim()))
     .map((m) => workplaceLabel(typeof m.value === "string" ? m.value : undefined))
     .find(Boolean);
   return {
     id: jobId(company, j.id),
-    title: j.title.trim(),
+    title,
     company: company.name,
     companySlug: company.slug,
     location,
