@@ -25,7 +25,7 @@ export function postingMetadata(job: Job): Metadata {
   };
 }
 
-function postingLocation(job: Job, paragraphs: string[]) {
+function postingLocation(job: Job, paragraphs: string[], headings: string[]) {
   const countries = job.places.filter(isCountry);
   if (countries.length !== 1 || /[;|/•]|\bor\b/i.test(job.location)) return null;
   const [country] = countries;
@@ -42,7 +42,10 @@ function postingLocation(job: Job, paragraphs: string[]) {
       "(?:^|[.!?] )(?:this (?:role|position|job) is )?(?:fully remote|100% remote|remote(?:ly)? from anywhere) " +
       `(?:in|across|within) (?:the )?(?:${name})(?:$|[.!](?: |$))`, "i",
     );
+    // A residence requirement anywhere in the description takes precedence over a remote headline.
+    const residence = /\b(?:based|located|resid(?:e|ing)|liv(?:e|ing)) (?:in|within|near|around|close to)\b|\b(?:commuting distance|restricted to|limited to|(?:residents?|applicants?|candidates?) only)\b/i;
     if (!paragraphs.some((text) => nationwide.test(text))) return null;
+    if (residence.test([...headings, ...paragraphs].join(" "))) return null;
     return {
       jobLocationType: "TELECOMMUTE",
       applicantLocationRequirements: { "@type": "Country", name: country },
@@ -65,13 +68,18 @@ function postingLocation(job: Job, paragraphs: string[]) {
 export function postingJsonLd(job: Job, html: string): string | null {
   if (!job.company.trim() || !job.title.trim() || !job.firstPublishedAt) return null;
   if (!/^https?:\/\//i.test(job.url) || !URL.canParse(job.url)) return null;
-  const paragraphs = html.split(/<\/?(?:p|li|h[34]|blockquote)\b[^>]*>/i)
-    .map((block) => decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim())
-    .filter(Boolean);
+  // Headings can contain restrictions, but don't establish eligibility on their own.
+  const paragraphs: string[] = [];
+  const headings: string[] = [];
+  for (const block of html.split(/(<h[34]\b[^>]*>.*?<\/h[34]>)|<\/?(?:p|li|blockquote)\b[^>]*>/is)) {
+    if (!block) continue;
+    const text = decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+    if (text) (/^<h[34]\b/i.test(block) ? headings : paragraphs).push(text);
+  }
   if (!paragraphs.length) return null;
   const date = new Date(job.firstPublishedAt);
   if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now()) return null;
-  const location = postingLocation(job, paragraphs);
+  const location = postingLocation(job, paragraphs, headings);
   if (!location) return null;
 
   return JSON.stringify({

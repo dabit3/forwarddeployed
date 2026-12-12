@@ -184,6 +184,15 @@ test("remote eligibility uses paragraph boundaries but ignores inline formatting
   const html = "<h3>Workplace</h3><p>Fully remote in <strong>India</strong>.</p>";
   assert.ok(posting.postingJsonLd(india, html));
   assert.equal(posting.postingJsonLd(india, "<p>Not <b>fully remote in India</b>.</p>"), null);
+  for (const restricted of [
+    "<h3>Fully remote in India</h3><p>Bengaluru applicants only.</p>",
+    "<h3>Must live near Delhi</h3><p>Fully remote in India.</p>",
+    "<h3>Fully remote in India</h3><p>You must be based in Bengaluru.</p>",
+    "<p>Fully remote in India.</p><p>Candidates must live near <strong>Delhi</strong>.</p>",
+    "<p>Applicants located in Mumbai only. Fully remote in India.</p>",
+  ]) {
+    assert.equal(posting.postingJsonLd(india, restricted), null);
+  }
 });
 
 test("only the original publication date qualifies, not an update or republication", async (t) => {
