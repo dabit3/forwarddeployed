@@ -1621,6 +1621,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "medraai",
+    "name": "Medra"
+  },
+  {
+    "ats": "ashby",
     "slug": "mercor",
     "name": "Mercor"
   },
@@ -1813,6 +1818,11 @@
     "ats": "ashby",
     "slug": "NormalComputing",
     "name": "Normal Computing"
+  },
+  {
+    "ats": "ashby",
+    "slug": "northwoodspace",
+    "name": "Northwood"
   },
   {
     "slug": "notion",
