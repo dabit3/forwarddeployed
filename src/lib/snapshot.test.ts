@@ -1,0 +1,52 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Job } from "./ats.ts";
+import { HISTORY_HOURS, HOUR, recoverBoards, type Snapshot } from "./snapshot.ts";
+
+const now = Date.UTC(2026, 0, 1);
+const job = (id: string) => ({ id } as Job);
+const failed = { jobs: [], unavailable: true };
+
+test("a missing hour and repeated failures do not overwrite good data or revive closed jobs", async () => {
+  const current = { createdAt: now, boards: {
+    acme: failed, closed: failed, fresh: { jobs: [job("fresh/1")] }, empty: { jobs: [] },
+  } };
+  const calls: number[] = [];
+  const boards = await recoverBoards(current, async (ago) => {
+    calls.push(ago);
+    if (ago === 1) return null;
+    return { createdAt: now - ago * HOUR, boards: {
+      acme: ago === 2 ? failed : { jobs: [job("acme/1")] },
+      closed: { jobs: ago === 2 ? [] : [job("closed/1")] },
+      fresh: { jobs: [] }, empty: { jobs: [job("empty/1")] },
+    } };
+  }, now);
+  assert.deepEqual(calls, [1, 2, 3]);
+  assert.deepEqual(Object.values(boards).flatMap((b) => b.jobs), [job("acme/1"), job("fresh/1")]);
+  assert.deepEqual(current.boards.acme, failed);
+});
+
+test("age is measured from the original snapshot; cold or expired failures stay unavailable", async () => {
+  const current = { createdAt: now, boards: { acme: failed } };
+  const expired = { createdAt: now - HISTORY_HOURS * HOUR, boards: { acme: { jobs: [job("acme/1")] } } };
+  assert.deepEqual(await recoverBoards(current, async () => expired, now), current.boards);
+  assert.deepEqual(await recoverBoards(current, async () => null, now), current.boards);
+});
+
+test("recover only the affected context lookups, not unrelated or removed postings", async () => {
+  const current: Snapshot = { createdAt: now, boards: {
+    acme: { jobs: [job("acme/new")], missingContext: ["acme/1", "acme/2"] },
+  } };
+  const boards = await recoverBoards(current, async (ago) => ({
+    createdAt: now - ago * HOUR,
+    boards: { acme: ago === 1
+      ? { jobs: [job("acme/1"), job("acme/removed")], missingContext: ["acme/2"] }
+      : { jobs: [job("acme/1"), job("acme/2")] } },
+  }), now);
+  assert.deepEqual(boards.acme.jobs, [job("acme/new"), job("acme/1"), job("acme/2")]);
+});
+
+test("a healthy snapshot needs no history reads", async () => {
+  const current = { createdAt: now, boards: { acme: { jobs: [] } } };
+  assert.deepEqual(await recoverBoards(current, async () => assert.fail("unexpected read")), current.boards);
+});

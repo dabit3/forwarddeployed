@@ -10,8 +10,6 @@ export interface Role {
   postedAt: string | null;
   /** Detail page of the posting whose date is shown. */
   href: string;
-  /** Lowercased text that search matches against. */
-  search: string;
   postings: RolePosting[];
 }
 
@@ -74,10 +72,9 @@ function postingDisplayPlaces(job: Job): string[] {
 
 /** Companies often post one listing per city; fold those into a single role. */
 export function groupRoles(jobs: Job[]): Role[] {
-  const roles = new Map<string, Omit<Role, "href" | "postedAt"> & { text: string[] }>();
+  const roles = new Map<string, Omit<Role, "href" | "postedAt">>();
   for (const job of jobs) {
     const group = `${job.companySlug}:${roleTitleKey(job.title)}`;
-    const text = `${job.location} ${job.team ?? ""}`;
     const posting: RolePosting = {
       places: [...job.places],
       displayPlaces: postingDisplayPlaces(job),
@@ -97,13 +94,10 @@ export function groupRoles(jobs: Job[]): Role[] {
         companySlug: job.companySlug,
         places: [...job.places],
         remote: job.remote,
-        search: "",
-        text: [text],
         postings: [posting],
       });
       continue;
     }
-    role.text.push(text);
     // Searching the shown title must still match this posting's cities.
     posting.text += ` ${role.title.toLowerCase()}`;
     role.postings.push(posting);
@@ -111,10 +105,9 @@ export function groupRoles(jobs: Job[]): Role[] {
     for (const p of job.places) if (!role.places.includes(p)) role.places.push(p);
   }
   return sortByPosted(
-    [...roles.values()].map(({ text, ...r }) => ({
+    [...roles.values()].map((r) => ({
       ...r,
       ...postingSummary(r.postings),
-      search: `${r.title} ${r.company} ${r.places.join(" ")} ${text.join(" ")}`.toLowerCase(),
     })),
   );
 }
