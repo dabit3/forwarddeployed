@@ -14,6 +14,21 @@ export interface Snapshot {
   boards: Record<string, Board>;
 }
 
+// A failed snapshot can't rule out a new posting. Recheck just this employer
+// so a direct link can recover before the next hourly refresh.
+export async function boardForPosting(
+  id: string,
+  board: Board,
+  latest: Board,
+  refresh: () => Promise<Board>,
+): Promise<Job[]> {
+  const uncertain = (b: Board) => b.unavailable || b.missingContext?.includes(id);
+  if (!uncertain(latest) || board.jobs.some((job) => job.id === id)) return board.jobs;
+  const fresh = await refresh();
+  if (uncertain(fresh)) throw new Error(`Posting temporarily unavailable: ${id}`);
+  return fresh.jobs;
+}
+
 // Only consult older snapshots for unresolved failures. In particular a successful
 // empty board or a 404 must stop the search, even during a later outage.
 export async function recoverBoards(

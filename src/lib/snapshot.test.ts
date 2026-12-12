@@ -1,11 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Job } from "./ats.ts";
-import { HISTORY_HOURS, HOUR, recoverBoards, type Snapshot } from "./snapshot.ts";
+import { boardForPosting, HISTORY_HOURS, HOUR, recoverBoards, type Snapshot } from "./snapshot.ts";
 
 const now = Date.UTC(2026, 0, 1);
 const job = (id: string) => ({ id } as Job);
 const failed = { jobs: [], unavailable: true };
+
+test("a new posting can recover mid-hour without refreshing healthy or recovered hits", async () => {
+  const old = { jobs: [job("acme/1")] };
+  const fresh = { jobs: [...old.jobs, job("acme/2")] };
+  const noRefresh = async () => assert.fail("unexpected refresh");
+  assert.equal(await boardForPosting("acme/2", old, failed, async () => fresh), fresh.jobs);
+  assert.equal(await boardForPosting("acme/1", old, failed, noRefresh), old.jobs);
+  assert.equal(await boardForPosting("acme/2", old, old, noRefresh), old.jobs);
+  const partial = { ...old, missingContext: ["acme/2"] };
+  await assert.rejects(boardForPosting("acme/2", partial, partial, async () => failed), /temporarily unavailable/);
+});
 
 test("a missing hour and repeated failures do not overwrite good data or revive closed jobs", async () => {
   const current = { createdAt: now, boards: {

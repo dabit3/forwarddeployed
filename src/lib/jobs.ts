@@ -5,7 +5,7 @@ import sanitizeHtml from "sanitize-html";
 import companiesData from "../../data/companies.json";
 import { fetchBoard, fetchGreenhouseDescription, resolveApplyUrl, type Company, type Job } from "./ats";
 import { TransientError } from "./ats-request";
-import { HISTORY_HOURS, HOUR, recoverBoards, type Board, type Snapshot } from "./snapshot";
+import { boardForPosting, HISTORY_HOURS, HOUR, recoverBoards, type Board, type Snapshot } from "./snapshot";
 import { groupRoles, roleTitleKey, type Role } from "./roles";
 
 export const REVALIDATE_SECONDS = HOUR / 1000;
@@ -133,21 +133,16 @@ export interface PostingDetail {
   siblings: Job[];
 }
 
-export async function getPosting(companySlug: string, id: string): Promise<PostingDetail | null> {
+export const getPosting = cache(async (companySlug: string, id: string): Promise<PostingDetail | null> => {
   const company = getCompany(companySlug);
   if (!company) return null;
   const { boards, current } = await getBoards();
-  const board = boards[companySlug].jobs;
-  const latest = current.boards[companySlug];
   const jobId = `${companySlug}/${id}`;
+  const board = await boardForPosting(jobId, boards[companySlug], current.boards[companySlug], () => readBoard(company));
   const job = board.find((j) => j.id === jobId);
-  // An older board can confirm a posting but cannot prove a new one is absent.
-  if (!job && (latest.unavailable || latest.missingContext?.includes(jobId))) {
-    throw new Error(`Posting temporarily unavailable: ${jobId}`);
-  }
   if (!job) return null;
   const raw = await getDescription(company, id).catch(() => undefined);
   const key = roleTitleKey(job.title);
   const siblings = board.filter((j) => j.id !== job.id && roleTitleKey(j.title) === key);
   return { job: { ...job, url: resolveApplyUrl(company, job) }, html: raw ? clean(raw) : "", siblings };
-}
+});
