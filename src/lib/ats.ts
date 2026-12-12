@@ -30,7 +30,7 @@ export function resolveApplyUrl(company: Company, job: Pick<Job, "id" | "url">):
 }
 
 // Match words, not arbitrary substrings; ATS titles use Unicode dashes, NBSPs and full-width text.
-function normalizedTitle(title: string): string {
+export function normalizedTitle(title: string): string {
   return decodeEntities(title).normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
 }
 

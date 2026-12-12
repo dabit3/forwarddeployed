@@ -117,6 +117,15 @@ test("expands whole FDE and FDSE tokens and keeps literal hits", () => {
   assert.deepEqual(filterRoles(roles, { q: "fdeveloper" }), []);
 });
 
+test("uses the ATS title normalization for acronym searches", () => {
+  const roles = groupRoles([
+    job({ title: "Ｆｏｒｗａｒｄ Ｄｅｐｌｏｙｅｄ Ｅｎｇｉｎｅｅｒ" }),
+    job({ title: "Forward&#x2011;Deployed Software Engineer" }),
+  ]);
+  assert.deepEqual(filterRoles(roles, { q: "FDE" }), roles);
+  assert.equal(filterRoles(roles, { q: "FDSE" }).length, 1);
+});
+
 test("resolves short codes against geography, never title, team, company or state substrings", () => {
   const roles = groupRoles([
     job({ id: "acme/1", location: "San Francisco, CA", places: ["San Francisco", "United States"] }),

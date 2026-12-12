@@ -1,4 +1,4 @@
-import { isCountry, searchPlaceAlias, splitPlaces, type Job } from "./ats.ts";
+import { isCountry, normalizedTitle, searchPlaceAlias, splitPlaces, type Job } from "./ats.ts";
 
 export interface Role {
   key: string;
@@ -127,8 +127,8 @@ export function groupRoles(jobs: Job[]): Role[] {
 function searchTerm(word: string, index: number, words: string[]): (posting: RolePosting, company: string) => boolean {
   const token = word.replace(/^[("']+|[.,)"']+$/g, "").replaceAll(".", "");
   if (token === "remote") return (p) => p.remote;
-  if (token === "fde") return (p) => /\bfds?es?\b|\bforward[\s\p{Pd}]*deployed\b/u.test(p.text);
-  if (token === "fdse") return (p) => /\bfdses?\b|\bforward[\s\p{Pd}]*deployed[\s\p{Pd}]+software\b/u.test(p.text);
+  if (token === "fde") return (p) => /\bfds?es?\b|\bforward ?deployed\b/.test(normalizedTitle(p.text));
+  if (token === "fdse") return (p) => /\bfdses?\b|\bforward ?deployed software\b/.test(normalizedTitle(p.text));
   const alias = searchPlaceAlias(token);
   if (alias) {
     const geography = locationWords(alias);
