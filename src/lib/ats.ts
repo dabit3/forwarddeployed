@@ -229,7 +229,8 @@ export function countryOf(raw: string, place: string | null): string | null {
 /** A region can be useful as a filter without being a valid address locality. */
 export function isKnownCity(place: string): boolean {
   if (US_CITY.test(place)) return true;
-  if (US_STATE.test(place) || isCountry(place) || /^(england|scotland|wales|korea|republic of korea|deutschland)$/i.test(place)) return false;
+  if (US_STATE.test(place) || isCountry(normalizePlace(place) ?? place)) return false;
+  if (/^(england|scotland|wales|korea|republic of korea|deutschland)$/i.test(place)) return false;
   return countryOf("", place) !== null;
 }
 

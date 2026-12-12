@@ -155,6 +155,15 @@ test("JobPosting includes the visible description and escapes script terminators
   assert.equal(json.jobLocationType, undefined);
 });
 
+test("a country abbreviation does not count as a second city", () => {
+  for (const location of ["London, UK", "London, United Kingdom"]) {
+    const job = { ...munich, location, places: ["London", "United Kingdom"] };
+    const json = JSON.parse(posting.postingJsonLd(job, detail.html)!);
+    assert.equal(json.jobLocation.address.addressCountry, "United Kingdom");
+    assert.equal(json.jobLocation.address.addressLocality, "London");
+  }
+});
+
 test("a remote label does not establish nationwide eligibility", () => {
   assert.equal(posting.postingJsonLd(india, "<p>Expected to be based in Bengaluru.</p>"), null);
   assert.equal(posting.postingJsonLd(india, "<p>Fully remote in Canada.</p>"), null);
