@@ -214,6 +214,7 @@ export function isCountry(place: string): boolean {
 /** The country a location is in, so a country filter also covers its cities. */
 export function countryOf(raw: string, place: string | null): string | null {
   if (/^US-[A-Z]{2}-/.test(raw)) return "United States";
+  if (place?.toLowerCase() === "tbilisi") return "Georgia";
   const parts = raw
     .replace(/\(.*?\)/g, "")
     .split(/\s*,\s*|\s+-\s+/)

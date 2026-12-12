@@ -220,6 +220,7 @@ test("a failed Greenhouse detail request does not hide explicit FDE roles", asyn
 
 test("normalizes places", () => {
   assert.deepEqual(splitPlaces(["Seatle, WA; Seattle"], false), ["Seattle", "United States"]);
+  assert.deepEqual(splitPlaces(["Tbilisi, Georgia"], false), ["Tbilisi", "Georgia"]);
   assert.deepEqual(splitPlaces(["San Francisco, CA; New York City, NY"], false), ["San Francisco", "United States", "New York"]);
   assert.deepEqual(splitPlaces(["Remote - US"], false), ["Remote", "United States"]);
   assert.deepEqual(splitPlaces(["London, United Kingdom"], true), ["London", "United Kingdom", "Remote"]);

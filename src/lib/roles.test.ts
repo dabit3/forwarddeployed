@@ -152,6 +152,17 @@ test("country aliases also find explicit countries outside the derived place lis
   assert.deepEqual(filterRoles(roles, { q: "US" }), []);
 });
 
+test("country codes don't match overlapping US state names", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1", location: "New Mexico", places: ["New Mexico", "United States"] }),
+    job({ id: "acme/2", location: "Georgia", places: ["Georgia", "United States"] }),
+    job({ id: "acme/3", location: "Mexico City", places: ["Mexico City", "Mexico"] }),
+    job({ id: "acme/4", location: "Tbilisi, Georgia", places: ["Tbilisi", "Georgia"] }),
+  ]);
+  assert.deepEqual(filterRoles(roles, { q: "MX" })[0].places, ["Mexico City", "Mexico"]);
+  assert.deepEqual(filterRoles(roles, { q: "GE" })[0].places, ["Tbilisi", "Georgia"]);
+});
+
 test("distinguishes country codes from company suffixes and prepositions", () => {
   const roles = groupRoles([job({ company: "Agile Robots SE" })]);
   assert.deepEqual(filterRoles(roles, { q: "Agile Robots SE" }), roles);
