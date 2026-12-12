@@ -132,11 +132,15 @@ function searchTerm(word: string, index: number, words: string[]): (posting: Rol
   const alias = searchPlaceAlias(token);
   if (alias) {
     const geography = locationWords(alias);
-    const indexed = token === "sf" || token === "nyc" || isCountry(alias);
+    const indexed = isCountry(alias);
     // A company suffix in "Agile Robots SE" isn't a request for Sweden.
     const suffix = index > 0 ? ` ${words[index - 1]} ${token}` : undefined;
     return (p, company) => {
       if (suffix && ` ${company.toLowerCase()}`.endsWith(suffix)) return true;
+      if (token === "sf" || token === "nyc") {
+        return p.locationWords.includes(token) ||
+          p.locationWords.some((part, i) => part === geography[0] && p.locationWords[i + 1] === geography[1]);
+      }
       // Prefer indexed countries over loose words in a state like New Mexico.
       if (indexed) return p.places.includes(alias);
       if (alias === "Georgia" && p.places.includes("United States")) return false;

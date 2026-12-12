@@ -146,6 +146,14 @@ test("resolves short codes against geography, never title, team, company or stat
   assert.deepEqual(filterRoles(roles, { q: "FDE SF", place: "Canada" }), []);
 });
 
+test("city aliases find cities in qualified remote locations", () => {
+  const roles = groupRoles([job({
+    location: "Remote (USA - New York City, NY)", places: ["Remote", "United States"], remote: true,
+  })]);
+  assert.deepEqual(filterRoles(roles, { q: "NYC" }), roles);
+  assert.deepEqual(filterRoles(roles, { q: "SF" }), []);
+});
+
 test("country aliases also find explicit countries outside the derived place list", () => {
   const roles = groupRoles([job({ location: "Dubai, United Arab Emirates", places: ["Dubai"] })]);
   for (const q of ["AE", "UAE"]) assert.deepEqual(filterRoles(roles, { q }), roles);
