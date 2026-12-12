@@ -16,6 +16,7 @@ export interface Role {
 }
 
 interface RolePosting {
+  compensation?: string;
   places: string[];
   displayPlaces?: string[];
   remote: boolean;
@@ -36,6 +37,7 @@ function locationWords(text: string): string[] {
 export type Sort = "newest";
 
 export interface Filters {
+  days?: 7 | 30;
   place?: string;
   remote?: boolean;
   company?: string;
@@ -84,6 +86,7 @@ export function groupRoles(jobs: Job[]): Role[] {
     const group = `${job.companySlug}:${roleTitleKey(job.title)}`;
     const text = `${job.location} ${job.team ?? ""}`;
     const posting: RolePosting = {
+      ...(job.compensation && { compensation: job.compensation }),
       places: [...job.places],
       displayPlaces: postingDisplayPlaces(job),
       remote: job.remote,
@@ -135,7 +138,8 @@ function searchTerm(word: string): (posting: RolePosting) => boolean {
   return (p) => p.text.includes(word) || (parts.length > 0 && parts.every((part) => p.locationWords.includes(part)));
 }
 
-export function filterRoles(roles: Role[], f: Filters): Role[] {
+export function filterRoles(roles: Role[], f: Filters, now = Date.now()): Role[] {
+  const cutoff = f.days ? now - f.days * 86_400_000 : null;
   const legacyRemote = f.place?.toLowerCase() === "remote";
   const placeFilter = legacyRemote ? undefined : f.place?.toLowerCase();
   const remote = f.remote || legacyRemote;
@@ -143,8 +147,12 @@ export function filterRoles(roles: Role[], f: Filters): Role[] {
   let narrowed = false;
   const result = roles.flatMap((r) => {
     if (f.company && r.companySlug !== f.company) return [];
-    if (!placeFilter && !remote && !terms.length) return [r];
+    if (cutoff === null && !placeFilter && !remote && !terms.length) return [r];
     const postings = r.postings.filter((p) => {
+      if (cutoff !== null) {
+        const time = postedTime(p);
+        if (time < cutoff || time > now) return false;
+      }
       if (remote && !p.remote) return false;
       if (placeFilter && !p.places.some((place) => place.toLowerCase() === placeFilter)) return false;
       return terms.every((matches) => matches(p));
@@ -170,6 +178,7 @@ export function filtersHref(f: Filters): string {
   if (f.company) p.set("company", f.company);
   if (f.q) p.set("q", f.q);
   if (f.sort) p.set("sort", f.sort);
+  if (f.days) p.set("days", String(f.days));
   const qs = p.toString();
   return qs ? `/?${qs}` : "/";
 }
@@ -190,13 +199,23 @@ export function filtersFromSearch(search: string, roles: Role[] = []): Filters {
   const filters: Filters = { place, company: one("company"), q: one("q") };
   if (legacyRemote || one("remote") === "1") filters.remote = true;
   if (one("sort") === "newest") filters.sort = "newest";
+  const days = one("days");
+  if (days === "7" || days === "30") filters.days = days === "7" ? 7 : 30;
   return filters;
 }
 
-export function countBy(roles: Role[], keys: (r: Role) => string[]): [string, number][] {
+export function countBy(roles: Role[], keys: (r: Role) => string[], selected?: string): [string, number][] {
   const counts = new Map<string, number>();
+  if (selected) counts.set(selected, 0);
   for (const r of roles) for (const k of keys(r)) counts.set(k, (counts.get(k) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+export function matchingPlaces(places: [string, number][], query: string) {
+  const term = locationKey(query.trim());
+  return places
+    .filter(([place]) => place !== "Remote" && locationKey(place).includes(term))
+    .sort(([a], [b]) => a.localeCompare(b, "en", { sensitivity: "base" }));
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -211,6 +230,14 @@ export function formatDate(iso: string | null): string {
 export function summarizePlaces(places: string[], max = 3): string {
   const shown = places.slice(0, max).join(", ");
   return places.length > max ? `${shown} +${places.length - max}` : shown;
+}
+
+/** Pay belongs to the linked posting, not every location in a grouped role. */
+export function postingPay(role: Role): string | undefined {
+  const posting = role.postings.find((p) => p.href === role.href);
+  if (!posting?.compensation) return;
+  const place = role.postings.length > 1 ? summarizePlaces(posting.displayPlaces ?? posting.places) : "";
+  return place ? `${posting.compensation} (${place})` : posting.compensation;
 }
 
 /** Cities ahead of the countries derived from them, for short summaries. */
@@ -292,7 +319,8 @@ export function pageHref(page: number): string {
 }
 
 export function roleListKey(f: Filters, page: number, newOnly = false): string {
-  return `${filtersHref(f)}@${newOnly || f.place || f.remote || f.company || f.q || f.sort ? 1 : page}${newOnly ? ":new" : ""}`;
+  const href = filtersHref(f);
+  return `${href}@${newOnly || href !== "/" ? 1 : page}${newOnly ? ":new" : ""}`;
 }
 
 export function pageFromPath(path: string): number {

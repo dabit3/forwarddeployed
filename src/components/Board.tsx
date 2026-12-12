@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Company } from "@/lib/ats";
-import { debounceScrollSave, roleScrollTop } from "@/lib/scroll";
+import { debounceScrollSave, roleScrollTop, savedRoleList, type RoleListState } from "@/lib/scroll";
 import {
   chunk,
   countBy,
@@ -15,6 +15,7 @@ import {
   pageFromPath,
   pageHref,
   paginate,
+  postingPay,
   roleListKey,
   rolePlaces,
   sortByPosted,
@@ -25,7 +26,9 @@ import {
 import FilterLink from "./FilterLink";
 import Footer from "./Footer";
 import MobileBar from "./MobileBar";
+import { rememberResults } from "./ResultsLink";
 import Sidebar from "./Sidebar";
+import SkipLink from "./SkipLink";
 import VisitNotice from "./VisitNotice";
 import useVisitHighlights from "./useVisitHighlights";
 
@@ -38,6 +41,26 @@ function heading(f: Filters, companies: CompanyName[]): string {
   if (f.remote) h = `Remote ${h}`;
   if (f.place) h += ` in ${f.place}`;
   return h;
+}
+
+function RoleItem({ role, isNew, showCompany }: { role: Role; isNew?: boolean; showCompany?: boolean }) {
+  const places = summarizePlaces(rolePlaces(role));
+  const pay = postingPay(role);
+  return (
+    <li>
+      <Link href={role.href} onNavigate={() => rememberResults(role.href)}>
+        <span>
+          {role.title}
+          {isNew && <span className="new-mark">New</span>}
+          {(places || showCompany) && (
+            <span className="meta">{[showCompany && role.company, places].filter(Boolean).join(" · ")}</span>
+          )}
+          {pay && <span className="meta">{pay}</span>}
+        </span>
+        <span className="time">{formatDate(role.postedAt)}</span>
+      </Link>
+    </li>
+  );
 }
 
 const WIDE = "(min-width: 1000px)";
@@ -57,22 +80,12 @@ function useWide(): boolean | null {
   );
 }
 
-interface Shown {
-  list: string;
-  count: number;
-}
-
-/** How many pages of the list this history entry had open, so going back restores the list and its scroll. */
-function savedShown(list: string): Shown {
-  const saved = window.history.state?.roleList as Shown | undefined;
-  return { list, count: saved?.list === list && Number.isInteger(saved.count) ? saved.count : 1 };
-}
-
 function readLocation(roles: Role[]) {
   const filters = filtersFromSearch(window.location.search, roles);
   const firstPage = pageFromPath(window.location.pathname);
   const newOnly = window.history.state?.newRolesOnly === true;
-  return { filters, firstPage, newOnly, shown: savedShown(roleListKey(filters, firstPage, newOnly)) };
+  const shown = savedRoleList(window.history.state, roleListKey(filters, firstPage, newOnly));
+  return { filters, firstPage, newOnly, shown };
 }
 
 // After the first page load the list mounts on client navigations, where it can start from the URL.
@@ -85,11 +98,10 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
   const [initial] = useState(() => (hydrated ? readLocation(roles) : null));
   const [filters, setFilters] = useState<Filters>(initial?.filters ?? {});
   const shownFilters = useDeferredValue(filters);
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
   const { visit, unavailable } = useVisitHighlights(roles, initial !== null);
   const [newOnly, setNewOnly] = useState(initial?.newOnly ?? false);
   const [firstPage, setFirstPage] = useState(initial?.firstPage ?? page);
-  const [more, setMore] = useState<Shown>(initial?.shown ?? { list: "", count: 1 });
+  const [more, setMore] = useState<RoleListState>(initial?.shown ?? { list: "", count: 1 });
   const listRef = useRef<HTMLDivElement>(null);
   // Phones and desktops use different filter controls; once the browser knows which it is, drop the other.
   const wide = useWide();
@@ -124,22 +136,13 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
     setFirstPage(1);
   }, [filters, newOnly]);
 
-  const toggle = useCallback((slug: string) => {
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(slug)) next.add(slug);
-      return next;
-    });
-  }, []);
-
   const query = shownFilters.q?.trim();
   const active = { ...shownFilters, q: query };
-  const filtered = Boolean(newOnly || active.place || active.remote || active.company || active.q);
   const byDate = active.sort === "newest";
   // Only the default company list has its own /page/n URLs; any other view starts at its top.
-  const linked = !filtered && !byDate;
-  const matching = filterRoles(roles, active);
-  const shown = newOnly ? matching.filter((r) => visit?.newKeys.has(r.key)) : matching;
+  const linked = !newOnly && filtersHref(active) === "/";
+  const available = newOnly ? roles.filter((r) => visit?.newKeys.has(r.key)) : roles;
+  const shown = filterRoles(available, active);
   const groups = groupByCompany(shown);
   const datePages = byDate ? chunk(sortByPosted(shown)) : [];
   const companyPages = byDate ? [] : paginate(groups);
@@ -147,12 +150,14 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
   const first = Math.max(1, Math.min(linked ? firstPage : 1, pageCount));
   const list = roleListKey(active, first, newOnly);
   const count = more.list === list ? more.count : 1;
+  const expanded = more.list === list ? more.expanded : undefined;
   const last = Math.min(first + count - 1, pageCount);
   const visible = companyPages.slice(first - 1, last).flat();
   const visibleRoles = datePages.slice(first - 1, last).flat();
   const hasMore = last < pageCount;
   // On phones companies start collapsed, unless the filters already narrowed things down.
   const openAll = newOnly || groups.length <= 3 || Boolean(active.company);
+  const open = new Set(expanded ?? (openAll ? groups.map((g) => g.slug) : []));
 
   useLayoutEffect(() => {
     const column = listRef.current?.closest("article");
@@ -180,11 +185,20 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
     };
   }, [list]);
 
-  const showMore = useCallback(() => {
-    const next = { list, count: count + 1 };
+  const saveList = useCallback((next: RoleListState) => {
     setMore(next);
     window.history.replaceState({ ...window.history.state, roleList: next }, "");
-  }, [list, count]);
+  }, []);
+
+  function toggle(slug: string) {
+    const next = new Set(open);
+    if (!next.delete(slug)) next.add(slug);
+    saveList({ list, count, expanded: [...next] });
+  }
+
+  const showMore = useCallback(() => {
+    saveList({ list, count: count + 1, expanded });
+  }, [list, count, expanded, saveList]);
 
   useEffect(() => {
     const target = moreRef.current;
@@ -202,12 +216,13 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
 
   return (
     <>
+      <SkipLink target="results">Skip to results</SkipLink>
       {wide !== true && (
-        <MobileBar roles={roles} companies={companies} filters={active} onSelect={select} query={filters.q ?? ""} onSearch={search} />
+        <MobileBar roles={available} companies={companies} filters={active} onSelect={select} query={filters.q ?? ""} onSearch={search} />
       )}
       {wide !== false && (
         <Sidebar
-          roles={roles}
+          roles={available}
           companies={companies}
           filters={active}
           onSelect={select}
@@ -216,10 +231,10 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
           hideOnMobile
         />
       )}
-      <article>
+      <article id="results" role="main" tabIndex={-1} aria-labelledby="results-title">
         <header>
-          <h2>{heading(active, companies)}</h2>
-          <h3>
+          <h2 id="results-title">{heading(active, companies)}</h2>
+          <h3 aria-live="polite" aria-atomic="true">
             {shown.length} {newOnly ? "new" : "open"} {shown.length === 1 ? "role" : "roles"}
             {query ? ` matching \u201c${query}\u201d` : ""}
           </h3>
@@ -232,6 +247,20 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
             <FilterLink to={{ ...active, sort: "newest" }} onSelect={select} current={byDate}>
               date posted
             </FilterLink>
+          </p>
+          <p className="sort">
+            Posted:{" "}
+            <FilterLink to={{ ...active, days: undefined }} onSelect={select} current={!active.days}>
+              anytime
+            </FilterLink>
+            {([7, 30] as const).map((days) => (
+              <span key={days}>
+                {" · "}
+                <FilterLink to={{ ...active, days }} onSelect={select} current={active.days === days}>
+                  {days} days
+                </FilterLink>
+              </span>
+            ))}
           </p>
           <VisitNotice visit={visit} unavailable={unavailable} newOnly={newOnly} onToggle={() => {
             const next = !newOnly;
@@ -250,28 +279,13 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
           ) : null}
           {shown.length && byDate ? (
             <ul className="roles by-date">
-              {visibleRoles.map((r) => {
-                const places = rolePlaces(r);
-                return (
-                  <li key={r.key}>
-                    <Link href={r.href}>
-                      <span>
-                        {r.title}
-                        {visit?.newKeys.has(r.key) && <span className="new-mark">New</span>}
-                        <span className="meta">
-                          {r.company}
-                          {places.length ? ` \u00b7 ${summarizePlaces(places)}` : ""}
-                        </span>
-                      </span>
-                      <span className="time">{formatDate(r.postedAt)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
+              {visibleRoles.map((r) => (
+                <RoleItem key={r.key} role={r} isNew={visit?.newKeys.has(r.key)} showCompany />
+              ))}
             </ul>
           ) : shown.length ? (
             visible.map((g) => {
-              const expanded = openAll || open.has(g.slug);
+              const expanded = open.has(g.slug);
               const newCount = g.roles.filter((r) => visit?.newKeys.has(r.key)).length;
               return (
                 <section key={g.slug} className={expanded ? "company" : "company collapsed"}>
@@ -293,21 +307,9 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
                     </button>
                   </h4>
                   <ul className="roles">
-                    {g.roles.map((r) => {
-                      const places = rolePlaces(r);
-                      return (
-                        <li key={r.key}>
-                          <Link href={r.href}>
-                            <span>
-                              {r.title}
-                              {visit?.newKeys.has(r.key) && <span className="new-mark">New</span>}
-                              {places.length ? <span className="meta">{summarizePlaces(places)}</span> : null}
-                            </span>
-                            <span className="time">{formatDate(r.postedAt)}</span>
-                          </Link>
-                        </li>
-                      );
-                    })}
+                    {g.roles.map((r) => (
+                      <RoleItem key={r.key} role={r} isNew={visit?.newKeys.has(r.key)} />
+                    ))}
                   </ul>
                 </section>
               );

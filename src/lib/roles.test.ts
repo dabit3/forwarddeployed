@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Job } from "./ats.ts";
 import {
   chunk,
+  countBy,
   filterRoles,
   filtersFromSearch,
   filtersHref,
@@ -10,9 +11,11 @@ import {
   groupByCompany,
   groupRoles,
   localPlaces,
+  matchingPlaces,
   pageFromPath,
   pageHref,
   paginate,
+  postingPay,
   roleListKey,
   rolePlaces,
   sortByPosted,
@@ -161,6 +164,51 @@ test("remote search, legacy links and the workplace filter select the same posti
 test("formats dates like the archive list", () => {
   assert.equal(formatDate("2026-10-05T12:00:00Z"), "Oct 5 2026");
   assert.equal(formatDate(null), "");
+});
+
+test("posting age narrows locations as well as roles, independently of visit highlights", () => {
+  const now = Date.parse("2026-10-31T00:00:00Z");
+  const roles = groupRoles([
+    job({ id: "acme/1", postedAt: "2026-10-01T00:00:00Z" }),
+    job({ id: "acme/2", location: "Paris", places: ["Paris"], postedAt: "2026-10-24T00:00:00Z" }),
+    ...[null, "unknown", "2026-09-30T23:59:59Z", "2026-11-01"].map((postedAt, i) =>
+      job({ id: `acme/${i + 3}`, title: `Engineer ${i}`, postedAt })),
+  ]);
+  assert.equal(filterRoles(roles, {}, now).length, 5);
+  assert.deepEqual(filterRoles(roles, { days: 7 }, now).map((r) => r.places), [["Paris"]]);
+  assert.deepEqual(filterRoles(roles, { days: 30 }, now).map((r) => r.places), [["London", "Paris"]]);
+  assert.deepEqual(filterRoles(roles, { days: 7, place: "London" }, now), []);
+  for (const days of [7, 30] as const) {
+    const href = filtersHref({ days, sort: "newest" });
+    assert.equal(filtersFromSearch(href.slice(1)).days, days);
+    assert.equal(roleListKey({ days, sort: "newest" }, 5, true), `${href}@1:new`);
+    assert.equal(roleListKey({ days }, 5), `/?days=${days}@1`);
+  }
+  for (const value of ["0", "7days", "14", "-30"]) assert.equal(filtersFromSearch(`?days=${value}`).days, undefined);
+});
+
+test("shows pay from the linked posting only, even when a sibling publishes pay", () => {
+  const london = job({ id: "acme/1", compensation: "£95K" });
+  const paris = job({ id: "acme/2", location: "Paris", places: ["Paris"], postedAt: "2026-10-05", compensation: "€110K" });
+  const roles = groupRoles([london, paris]);
+  assert.equal(postingPay(roles[0]), "€110K (Paris)");
+  assert.equal(postingPay(filterRoles(roles, { place: "London" })[0]), "£95K");
+  assert.equal(postingPay(groupRoles([london, { ...paris, compensation: null }])[0]), undefined);
+});
+
+test("place search is alphabetical, accent-insensitive and separate from Remote", () => {
+  const counts: [string, number][] = [["Seattle", 42], ["Remote", 3], ["São Paulo", 2], ["Bogotá", 1]];
+  assert.deepEqual(matchingPlaces(counts, "").map(([p]) => p), ["Bogotá", "São Paulo", "Seattle"]);
+  assert.deepEqual(matchingPlaces(counts, " SAO "), [["São Paulo", 2]]);
+  assert.deepEqual(matchingPlaces(counts, "att"), [["Seattle", 42]]);
+  assert.equal(counts[0][0], "Seattle");
+});
+
+test("counts retain selected companies and places when the new-only subset has no matches", () => {
+  const subset = groupRoles([job({})]);
+  assert.deepEqual(countBy(subset, (r) => [r.companySlug], "beta"), [["acme", 1], ["beta", 0]]);
+  assert.deepEqual(countBy(subset, (r) => r.places, "London"), [["London", 1]]);
+  assert.deepEqual(countBy([], (r) => r.places, "Remote"), [["Remote", 0]]);
 });
 
 test("narrows grouped locations and links to the newest matching posting", () => {

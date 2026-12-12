@@ -7,10 +7,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
-const source = readFileSync(new URL("./[company]/[id]/page.tsx", import.meta.url), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-}).outputText;
+function compile(path: string) {
+  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  return ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+}
+const compiled = compile("./[company]/[id]/page.tsx");
+const skipLink = {};
+runInNewContext(compile("../../components/SkipLink.tsx"), { exports: skipLink, require });
 const params = Promise.resolve({ company: "acme", id: "123" });
 const detail = {
   job: { title: "Forward Deployed Engineer", company: "Acme", places: [], location: "", remote: false },
@@ -30,7 +35,8 @@ function loadPage(getPosting: () => Promise<unknown>) {
       if (id === "@/lib/jobs") return { getPosting, getRoles: async () => [], companies: [] };
       if (id === "@/lib/roles") return { formatDate: () => "", postingHref: () => "/" };
       if (id === "@/components/Sidebar") return { default: () => require("react").createElement("nav") };
-      if (["next/link", "@/components/Footer"].includes(id)) return { default: () => null };
+      if (id === "@/components/SkipLink") return skipLink;
+      if (["next/link", "@/components/Footer", "@/components/ResultsLink"].includes(id)) return { default: () => null };
       throw new Error(`Unexpected import: ${id}`);
     },
   });

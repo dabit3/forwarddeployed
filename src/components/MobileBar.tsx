@@ -3,6 +3,7 @@
 import type { Company } from "@/lib/ats";
 import { countBy, filterRoles, type Filters, type Role } from "@/lib/roles";
 import FilterLink from "./FilterLink";
+import PlacePicker from "./PlacePicker";
 import RemoteFilter from "./RemoteFilter";
 import SearchBox from "./SearchBox";
 
@@ -22,13 +23,10 @@ export default function MobileBar({
   query: string;
   onSearch: (q: string) => void;
 }) {
-  const places = countBy(filterRoles(roles, { ...filters, place: undefined }), (r) => r.places)
-    .filter(([place]) => place !== "Remote");
-  if (filters.place && !places.some(([p]) => p === filters.place)) places.push([filters.place, 0]);
+  const places = countBy(filterRoles(roles, { ...filters, place: undefined }), (r) => r.places, filters.place);
 
   const names = new Map(companies.map((c) => [c.slug, c.name]));
-  const companyCounts = countBy(filterRoles(roles, { ...filters, company: undefined }), (r) => [r.companySlug]);
-  if (filters.company && !companyCounts.some(([s]) => s === filters.company)) companyCounts.push([filters.company, 0]);
+  const companyCounts = countBy(filterRoles(roles, { ...filters, company: undefined }), (r) => [r.companySlug], filters.company);
   const companyList = companyCounts
     .map(([slug, n]) => ({ slug, n, name: names.get(slug) ?? slug }))
     .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
@@ -49,18 +47,7 @@ export default function MobileBar({
           <RemoteFilter roles={roles} filters={filters} onSelect={onSelect} />
         </div>
         <div className="pickers">
-          <select
-            aria-label="Place"
-            value={filters.place ?? ""}
-            onChange={(e) => onSelect({ ...filters, place: e.target.value || undefined })}
-          >
-            <option value="">Everywhere</option>
-            {places.map(([place, n]) => (
-              <option key={place} value={place}>
-                {place} ({n})
-              </option>
-            ))}
-          </select>
+          <PlacePicker places={places} filters={filters} onSelect={onSelect} mobile />
           <select
             aria-label="Company"
             value={filters.company ?? ""}

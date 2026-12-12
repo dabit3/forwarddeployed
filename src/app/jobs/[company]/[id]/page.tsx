@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
+import ResultsLink from "@/components/ResultsLink";
+import SkipLink from "@/components/SkipLink";
 import { companies, getPosting, getRoles } from "@/lib/jobs";
 import { formatDate, postingHref } from "@/lib/roles";
 import Footer from "@/components/Footer";
@@ -34,15 +36,11 @@ export default async function JobPage({ params }: { params: Params }) {
 
   return (
     <>
-      <a href="#job-details" className="skip-link">
-        Skip to job details
-      </a>
+      <SkipLink target="job-details">Skip to job details</SkipLink>
       <Sidebar roles={roles} companies={companies} filters={{}} />
       <article id="job-details" role="main" tabIndex={-1}>
         <header>
-          <Link href="/" className="back">
-            All roles
-          </Link>
+          <ResultsLink />
           <h2>{job.title}</h2>
           <h3>{job.company}</h3>
           {job.postedAt && <p>Posted {formatDate(job.postedAt)}</p>}
