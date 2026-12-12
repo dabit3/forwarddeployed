@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
-import ResultsLink from "@/components/ResultsLink";
+import ResultsLink, { PostingLink } from "@/components/ResultsLink";
 import SkipLink from "@/components/SkipLink";
 import { companies, getPosting, getRoles } from "@/lib/jobs";
 import { formatDate, postingHref } from "@/lib/roles";
@@ -95,7 +94,7 @@ export default async function JobPage({ params }: { params: Params }) {
                     {p.id === job.id ? (
                       <span className="dim">This posting</span>
                     ) : (
-                      <Link href={postingHref(p)}>View</Link>
+                      <PostingLink href={postingHref(p)} sibling>View</PostingLink>
                     )}
                   </li>
                 ))}

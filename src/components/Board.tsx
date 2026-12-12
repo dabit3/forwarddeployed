@@ -26,7 +26,7 @@ import {
 import FilterLink from "./FilterLink";
 import Footer from "./Footer";
 import MobileBar from "./MobileBar";
-import { rememberResults } from "./ResultsLink";
+import { PostingLink } from "./ResultsLink";
 import Sidebar from "./Sidebar";
 import SkipLink from "./SkipLink";
 import VisitNotice from "./VisitNotice";
@@ -48,7 +48,7 @@ function RoleItem({ role, isNew, showCompany }: { role: Role; isNew?: boolean; s
   const pay = postingPay(role);
   return (
     <li>
-      <Link href={role.href} onNavigate={() => rememberResults(role.href)}>
+      <PostingLink href={role.href}>
         <span>
           {role.title}
           {isNew && <span className="new-mark">New</span>}
@@ -58,7 +58,7 @@ function RoleItem({ role, isNew, showCompany }: { role: Role; isNew?: boolean; s
           {pay && <span className="meta">{pay}</span>}
         </span>
         <span className="time">{formatDate(role.postedAt)}</span>
-      </Link>
+      </PostingLink>
     </li>
   );
 }

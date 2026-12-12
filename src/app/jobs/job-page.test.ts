@@ -36,7 +36,8 @@ function loadPage(getPosting: () => Promise<unknown>) {
       if (id === "@/lib/roles") return { formatDate: () => "", postingHref: () => "/" };
       if (id === "@/components/Sidebar") return { default: () => require("react").createElement("nav") };
       if (id === "@/components/SkipLink") return skipLink;
-      if (["next/link", "@/components/Footer", "@/components/ResultsLink"].includes(id)) return { default: () => null };
+      if (id === "@/components/ResultsLink") return { default: () => null, PostingLink: () => null };
+      if (id === "@/components/Footer") return { default: () => null };
       throw new Error(`Unexpected import: ${id}`);
     },
   });
