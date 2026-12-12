@@ -288,7 +288,9 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
       const region = code && code !== "ZZ" ? regionName(code) : undefined;
       const part = region ? location : geographic;
       if (/remote/i.test(raw)) out.add("Remote");
-      const countries = region ? [] : namedCountries(part);
+      const countries = region
+        ? (part === REGION_NAMES.of(code) ? [region] : [])
+        : namedCountries(part);
       if (countries.length) {
         for (const country of countries) out.add(country);
         continue;
