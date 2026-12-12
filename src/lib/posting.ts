@@ -57,11 +57,11 @@ function postingLocation(job: Job, description: string) {
 
 /** Only for active board entries, using the same sanitized description shown on the page. */
 export function postingJsonLd(job: Job, html: string): string | null {
-  if (!job.company.trim() || !job.title.trim() || !job.postedAt || job.postedAtIsUpdate) return null;
+  if (!job.company.trim() || !job.title.trim() || !job.firstPublishedAt) return null;
   if (!/^https?:\/\//i.test(job.url) || !URL.canParse(job.url)) return null;
   const description = html.replace(/<[^>]*>|&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
   if (!description) return null;
-  const date = new Date(job.postedAt);
+  const date = new Date(job.firstPublishedAt);
   if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now()) return null;
   const location = postingLocation(job, description);
   if (!location) return null;

@@ -21,7 +21,8 @@ export interface Job {
   compensation: string | null;
   url: string;
   postedAt: string | null;
-  postedAtIsUpdate?: boolean;
+  /** Original publication, not a creation, edit or republication timestamp. */
+  firstPublishedAt?: string;
   descriptionHtml?: string;
 }
 
@@ -401,7 +402,7 @@ function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
     compensation: greenhousePay(j.pay_input_ranges),
     url: j.absolute_url,
     postedAt: j.first_published ?? j.updated_at ?? null,
-    postedAtIsUpdate: !j.first_published && Boolean(j.updated_at),
+    firstPublishedAt: j.first_published,
     descriptionHtml: j.content ? decodeEntities(j.content) : undefined,
   };
 }

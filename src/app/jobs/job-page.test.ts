@@ -20,11 +20,13 @@ const params = Promise.resolve({ company: "acme", id: "123" });
 const munich: Job = {
   id: "acme/123", companySlug: "acme", title: "Forward Deployed Engineer", company: "Acme",
   location: "Munich, Germany", places: ["Munich", "Germany"], remote: false, workplace: "Hybrid",
-  postedAt: "2025-11-01T09:00:00Z", team: null, compensation: "€100K", url: "https://example.com/munich",
+  postedAt: "2025-11-01T09:00:00Z", firstPublishedAt: "2025-11-01T09:00:00Z",
+  team: null, compensation: "€100K", url: "https://example.com/munich",
 };
 const india: Job = {
   ...munich, id: "acme/in+1", location: "Remote - India", places: ["Remote", "India"], remote: true,
-  workplace: "Remote", postedAt: "2025-10-01", compensation: "₹5M", url: "https://example.com/india",
+  workplace: "Remote", postedAt: "2025-10-01", firstPublishedAt: "2025-10-01",
+  compensation: "₹5M", url: "https://example.com/india",
 };
 const detail = { job: munich, html: "<p>Munich team</p>", siblings: [] };
 
@@ -158,12 +160,26 @@ test("a remote label does not establish nationwide eligibility", () => {
   assert.equal(posting.postingJsonLd(india, "<p>Fully remote in Canada.</p>"), null);
 });
 
-test("a Greenhouse update date is not used as the original publication date", async (t) => {
+test("only the original publication date qualifies, not an update or republication", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({ jobs: [{
     id: 123, title: munich.title, absolute_url: munich.url, location: { name: munich.location },
     updated_at: munich.postedAt,
+  }, {
+    id: 124, title: munich.title, absolute_url: munich.url, location: { name: munich.location },
+    first_published: munich.postedAt,
   }] }));
-  const [job] = await fetchBoard({ name: "Acme", slug: "acme", ats: "greenhouse" });
+  const [job, original] = await fetchBoard({ name: "Acme", slug: "acme", ats: "greenhouse" });
+  assert.equal(job.postedAt, munich.postedAt);
+  assert.equal(posting.postingJsonLd(job, detail.html), null);
+  assert.ok(posting.postingJsonLd(original, detail.html));
+});
+
+test("Ashby last-published dates remain visible but do not count as original dates", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({ jobs: [{
+    id: "123", title: munich.title, jobUrl: munich.url, location: munich.location,
+    publishedAt: munich.postedAt,
+  }] }));
+  const [job] = await fetchBoard({ name: "Acme", slug: "acme", ats: "ashby" });
   assert.equal(job.postedAt, munich.postedAt);
   assert.equal(posting.postingJsonLd(job, detail.html), null);
 });
@@ -171,7 +187,7 @@ test("a Greenhouse update date is not used as the original publication date", as
 test("no JobPosting without a description, publication date, application or unambiguous location", () => {
   assert.equal(posting.postingJsonLd(munich, "<br>&nbsp;"), null);
   for (const patch of [
-    { title: "" }, { company: "" }, { postedAt: null }, { postedAt: "invalid" }, { postedAtIsUpdate: true },
+    { title: "" }, { company: "" }, { firstPublishedAt: undefined }, { firstPublishedAt: "invalid" },
     { url: "" }, { places: [] }, { ...india, location: "Remote", places: ["Remote"] },
     { ...india, location: "Remote - Mumbai", places: ["Mumbai", "India", "Remote"] },
     { ...india, workplace: "Hybrid" },
