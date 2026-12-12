@@ -183,6 +183,8 @@ const US_STATE =
 const US_CITY =
   /^(san francisco|sf|sunnyvale|new york|nyc|brooklyn|washington, dc|seattle|los angeles|austin|chicago|boston|san diego|honolulu|atlanta|denver|dallas|houston|miami|philadelphia|pittsburgh|phoenix|salt lake city|portland|detroit|nashville|raleigh|minneapolis|san jose|oakland|cambridge, ma)$/i;
 const UK = /^(uk|united kingdom|england|scotland|wales|london|manchester|edinburgh|bristol)$/i;
+const GEORGIA = "Georgia (country)";
+const GEORGIAN_CITY = /\b(?:tbilisi|batumi|kutaisi)\b/i;
 const COUNTRIES: [RegExp, string][] = [
   [/^(canada|toronto|vancouver|montreal|ottawa)$/i, "Canada"],
   [/^(germany|deutschland|berlin|munich|münchen|hamburg|frankfurt)$/i, "Germany"],
@@ -200,7 +202,7 @@ const COUNTRIES: [RegExp, string][] = [
   [/^(brazil|são paulo|sao paulo)$/i, "Brazil"],
   [/^(mexico|mexico city)$/i, "Mexico"],
   [/^(portugal|lisbon)$/i, "Portugal"],
-  [/^(tbilisi|batumi|kutaisi)$/i, "Georgia (country)"],
+  [GEORGIAN_CITY, GEORGIA],
 ];
 
 const COUNTRY_NAMES = new Map(
@@ -233,7 +235,7 @@ const REGION_NAMES = new Intl.DisplayNames("en", { type: "region", fallback: "no
 
 function regionName(code: string): string | undefined {
   // Bare "Georgia" is already the US state facet.
-  return code === "GE" ? "Georgia (country)" : REGION_NAMES.of(code);
+  return code === "GE" ? GEORGIA : REGION_NAMES.of(code);
 }
 
 export function searchPlaceAlias(token: string): string | undefined {
@@ -252,6 +254,10 @@ export function searchPlaceAlias(token: string): string | undefined {
 
 function namedCountries(raw: string): string[] {
   const location = raw.trim();
+  // Disambiguate before stripping the city from "Remote (Georgia - Tbilisi)".
+  if (/^(?:remote\b.*)?georgia\b/i.test(location) && (GEORGIAN_CITY.test(location) || /georgia\s*\(country\)/i.test(location))) {
+    return [GEORGIA];
+  }
   const qualification =
     /^remote(?:\s+in\s+(?:the\s+)?|\s*[-–]\s*)(.+)$/i.exec(location)?.[1] ??
     /^(.+?)\s*-\s*remote$/i.exec(location)?.[1] ??
