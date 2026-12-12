@@ -102,6 +102,62 @@ test("hyphenated and spaced terms match the same roles", () => {
   assert.deepEqual(filterRoles(roles, { q: "forward‑deployed engineer" }), spaced);
 });
 
+test("expands whole FDE and FDSE tokens and keeps literal hits", () => {
+  const roles = groupRoles([
+    job({ title: "Forward-Deployed Engineer" }),
+    job({ title: "Forward‑Deployed Software Engineer" }),
+    job({ title: "Staff FDE" }),
+    job({ title: "Senior FDSE" }),
+    job({ title: "Applied AI Engineer", company: "Ofdesign" }),
+  ]);
+  assert.equal(filterRoles(roles, { q: "FdE London" }).length, 4);
+  assert.equal(filterRoles(roles, { q: "FDSE-London" }).length, 2);
+  assert.equal(filterRoles(roles, { q: "(FDE) staff" })[0]?.title, "Staff FDE");
+  assert.equal(filterRoles(roles, { q: "AI" }).length, 1);
+  assert.deepEqual(filterRoles(roles, { q: "fdeveloper" }), []);
+});
+
+test("resolves short codes against geography, never title, team, company or state substrings", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1", location: "San Francisco, CA", places: ["San Francisco", "United States"] }),
+    job({ id: "acme/2", location: "New York", places: ["New York", "United States"] }),
+    job({ id: "acme/3", location: "Toronto", places: ["Toronto", "Canada"] }),
+    job({ id: "acme/4", company: "Dust", title: "Customer AI Engineer", team: "SF", location: "Paris", places: ["Paris", "France"] }),
+    job({ id: "acme/5", location: "São Paulo", places: ["São Paulo", "Brazil"] }),
+  ]);
+  assert.equal(filtersFromSearch("?place=Sao+Paulo", roles).place, "São Paulo");
+  for (const [q, id] of [["SF", 1], ["NYC US", 2], ["CA", 3], ["FR", 4], ["sao paulo BR", 5]] as const) {
+    const matches = filterRoles(roles, { q });
+    assert.deepEqual(matches.flatMap((r) => r.postings.map((p) => p.href)), [`/jobs/acme/${id}`]);
+  }
+  for (const q of ["US", "usa", "U.S."]) {
+    assert.deepEqual(filterRoles(roles, { q }).map((r) => r.postings.length), [2]);
+  }
+  assert.deepEqual(filterRoles(roles, { q: "SF NYC" }), []);
+  assert.deepEqual(filterRoles(roles, { q: "FDE SF", place: "Canada" }), []);
+});
+
+test("remote search, legacy links and the workplace filter select the same postings", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1", location: "Boston Hub; Remote", places: ["Boston", "United States"], workplace: "Hybrid", team: "Remote" }),
+    job({ id: "acme/2", location: "London", places: ["London", "United Kingdom", "Remote"], remote: true }),
+    job({ id: "acme/3", title: "Remote Sensing FDE", location: "Sydney", places: ["Sydney", "Australia"] }),
+  ]);
+  const matches = filterRoles(roles, { remote: true });
+  assert.deepEqual(matches.map((r) => r.href), ["/jobs/acme/2"]);
+  for (const filters of [
+    { q: "remote" }, { q: "Remote FDE UK" }, { q: "remote-GB" }, { place: "Remote" },
+    filtersFromSearch("?location=REMOTE"), filtersFromSearch("?place=Remote"),
+    { place: "United Kingdom", remote: true },
+  ]) assert.deepEqual(filterRoles(roles, filters), matches);
+  assert.deepEqual(filterRoles(roles, { q: "remote US" }), []);
+  assert.deepEqual(filterRoles(roles, { remote: true, place: "United States" }), []);
+  assert.deepEqual(filtersFromSearch("?place=Remote"), { place: undefined, remote: true, company: undefined, q: undefined });
+  const filters = { place: "United States", remote: true, q: "FDE", company: "acme" };
+  assert.deepEqual(filtersFromSearch(filtersHref(filters).slice(1)), filters);
+  assert.equal(roleListKey({ remote: true }, 3), "/?remote=1@1");
+});
+
 test("formats dates like the archive list", () => {
   assert.equal(formatDate("2026-10-05T12:00:00Z"), "Oct 5 2026");
   assert.equal(formatDate(null), "");

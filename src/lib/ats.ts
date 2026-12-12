@@ -34,8 +34,8 @@ function normalizedTitle(title: string): string {
   return decodeEntities(title).normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
 }
 
-const FORWARD_DEPLOYED = /\bforward\s*deploy(?:ed|ment)?\b|\bfdes?\b/;
-const ENGINEERING = /\b(?:engineers?|engineering|fdes?|developers?|builders?|software|architects?|architecture|technical staff|data scien(?:tists?|ce)|researchers?|research scientists?|strategists?)\b/;
+const FORWARD_DEPLOYED = /\bforward\s*deploy(?:ed|ment)?\b|\bfds?es?\b/;
+const ENGINEERING = /\b(?:engineers?|engineering|fds?es?|developers?|builders?|software|architects?|architecture|technical staff|data scien(?:tists?|ce)|researchers?|research scientists?|strategists?)\b/;
 // Other names companies use for the same customer-embedded engineering role.
 const SIMILAR_TITLE = new RegExp(
   [
@@ -160,18 +160,22 @@ const PLACE_ALIASES: [RegExp, string][] = [
   [/^(seattle.*|bellevue)$/i, "Seattle"],
   [/^(los angeles.*|la|el segundo|santa monica|costa mesa|irvine)$/i, "Los Angeles"],
   [/^(bengaluru|bangalore)$/i, "Bengaluru"],
+  [/^s[aã]o paulo$/i, "São Paulo"],
   [/^(remote.*|anywhere)$/i, "Remote"],
 ];
 
 export function normalizePlace(raw: string): string | null {
-  const cleaned = raw.replace(/\(.*?\)/g, "").replace(/^[A-Z]{2}-[A-Z]{2}-/, "");
-  const head = cleaned.split(",")[0].trim().replace(/\s+/g, " ");
-  if (!head || /^(hybrid|on-?site|in-?office|office)$/i.test(head)) return null;
+  const cleaned = raw.normalize("NFC").replace(/\(.*?\)/g, "").replace(/^[A-Z]{2}-[A-Z]{2}-/, "");
+  // Some Brazilian boards supply a street address with the city at the end.
+  if (/^(?:avenida|rua)\s.+,.*\bs[aã]o paulo\b/i.test(cleaned)) return "São Paulo";
+  const head = cleaned.split(",")[0].trim()
+    .replace(/^(?:in-?office|office|hq|hub)\b[\s:–-]*|[\s:–-]*\b(?:in-?office|office|hq|hub)$/gi, "")
+    .replace(/\s+/g, " ");
+  if (!head || /^(hybrid|on-?site)$/i.test(head)) return null;
   for (const [re, name] of PLACE_ALIASES) if (re.test(head)) return name;
   if (/^(united states|usa|us|u\.s\.)$/i.test(head)) return "United States";
   if (/^uk$/i.test(head)) return "United Kingdom";
-  const place = head.replace(/\b(office|hq)\b/gi, "").trim();
-  return COUNTRY_NAMES.get(place.toLowerCase()) ?? (place || null);
+  return COUNTRY_NAMES.get(head.toLowerCase()) ?? head;
 }
 
 const US_STATE =
@@ -226,6 +230,20 @@ export function countryOf(raw: string, place: string | null): string | null {
 
 const REGION_NAMES = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
 
+export function searchPlaceAlias(token: string): string | undefined {
+  switch (token) {
+    case "sf": return "San Francisco";
+    case "nyc": return "New York";
+    case "usa": return "United States";
+    case "uk": return "United Kingdom";
+    case "uae": return "United Arab Emirates";
+    case "hk": return "Hong Kong";
+  }
+  // Don't turn common job terms like AI and ML into Anguilla and Mali.
+  if (!/^[a-z]{2}$/.test(token) || /^(ai|ml|pm|qa)$/.test(token)) return undefined;
+  return REGION_NAMES.of(token.toUpperCase());
+}
+
 function namedCountries(raw: string): string[] {
   const location = raw.trim();
   const qualification =
@@ -278,9 +296,14 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
   return [...out];
 }
 
-export function placesForPosting(location: string, remote: boolean, excludeRemote = false): string[] {
+export function placesForPosting(location: string, remote: boolean): string[] {
   const places = splitPlaces([location], remote);
-  return excludeRemote ? places.filter((place) => place !== "Remote") : places;
+  return remote ? places : places.filter((place) => place !== "Remote");
+}
+
+function postingLocation(location: string, workplace?: string, remoteHint = false) {
+  const remote = workplace ? workplace.startsWith("Remote") : remoteHint || /\b(remote|anywhere)\b/i.test(location);
+  return { location, workplace, remote, places: placesForPosting(location, remote) };
 }
 
 const TIMEOUT_MS = 25_000;
@@ -361,6 +384,13 @@ function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null
   return text.length ? text.join(" / ") : null;
 }
 
+function greenhouseLocations(j: GreenhouseJob): string {
+  const value = j.metadata?.find((m) => /^job posting location$/i.test(m.name.trim()))?.value;
+  return (Array.isArray(value) ? value : [value])
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim()).filter(Boolean).join("; ");
+}
+
 function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
   const title = j.title.trim();
   const boardLocation = j.location?.name?.trim() || "";
@@ -373,22 +403,20 @@ function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
     /(?:\s+(?:or|and)\s+|[/&|]\s*)remote$/i.test(titleLocation ?? "")
   );
   const onsiteLocation = remoteOption ? undefined : titleLocation;
-  const location = onsiteLocation || boardLocation;
+  const boardWorkplace = boardLocation.includes("(") ? undefined : workplaceLabel(boardLocation);
+  const fallback = !boardLocation || boardWorkplace ? greenhouseLocations(j) : "";
+  const location = onsiteLocation || fallback || boardLocation;
   const locationType = j.metadata?.find((m) => /location type|workplace/i.test(m.name))?.value;
-  const remote = !onsiteLocation && (/remote/i.test(location) || (typeof locationType === "string" && /remote/i.test(locationType)));
   const workplace = onsiteLocation ? "On-site" : j.metadata
     ?.filter((m) => /location type|workplace|^work (type|arrangement)$/i.test(m.name.trim()))
     .map((m) => workplaceLabel(typeof m.value === "string" ? m.value : undefined))
-    .find(Boolean);
+    .find(Boolean) ?? (fallback ? boardWorkplace : undefined);
   return {
     id: jobId(company, j.id),
     title,
     company: company.name,
     companySlug: company.slug,
-    location,
-    places: splitPlaces([location], remote),
-    remote,
-    workplace,
+    ...postingLocation(location, workplace, typeof locationType === "string" && /remote/i.test(locationType)),
     team: j.departments?.[0]?.name ?? null,
     compensation: greenhousePay(j.pay_input_ranges),
     url: j.absolute_url,
@@ -417,7 +445,6 @@ function money(n: number, currency = "USD"): string {
 function fromLever(company: Company, j: LeverJob): Job {
   const locations = j.categories?.allLocations?.length ? j.categories.allLocations : [j.categories?.location ?? ""];
   const location = locations.filter(Boolean).join("; ");
-  const remote = j.workplaceType === "remote" || /remote/i.test(location);
   const lists = (j.lists ?? []).map((l) => `<h3>${l.text}</h3><ul>${l.content}</ul>`).join("");
   const s = j.salaryRange;
   return {
@@ -425,10 +452,7 @@ function fromLever(company: Company, j: LeverJob): Job {
     title: j.text.trim(),
     company: company.name,
     companySlug: company.slug,
-    location,
-    places: splitPlaces(locations, remote),
-    remote,
-    workplace: workplaceLabel(j.workplaceType),
+    ...postingLocation(location, workplaceLabel(j.workplaceType)),
     team: j.categories?.team ?? null,
     compensation: s?.min && s?.max ? `${money(s.min, s.currency)} – ${money(s.max, s.currency)}` : null,
     url: j.hostedUrl,
@@ -456,17 +480,12 @@ interface AshbyJob {
 function fromAshby(company: Company, j: AshbyJob): Job {
   const locations = [j.location ?? "", ...(j.secondaryLocations ?? []).map((l) => l.location ?? "")].filter(Boolean);
   const location = locations.join("; ");
-  const workplace = workplaceLabel(j.workplaceType);
-  const remote = workplace ? workplace.startsWith("Remote") : Boolean(j.isRemote) || /remote/i.test(location);
   return {
     id: jobId(company, j.id),
     title: j.title.trim(),
     company: company.name,
     companySlug: company.slug,
-    location,
-    places: placesForPosting(location, remote, Boolean(workplace) && !remote),
-    remote,
-    workplace,
+    ...postingLocation(location, workplaceLabel(j.workplaceType), Boolean(j.isRemote)),
     team: j.department || j.team || null,
     compensation: j.compensation?.scrapeableCompensationSalarySummary || j.compensation?.compensationTierSummary || null,
     url: j.jobUrl,
