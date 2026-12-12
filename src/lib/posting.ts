@@ -35,7 +35,9 @@ function postingLocation(job: Job, description: string) {
     const region = job.location.replace(/^remote\s*(?:in\s+(?:the\s+)?|[-–,]\s*)|\s*[-–]\s*remote$/i, "");
     if (/[,()]/.test(region) || normalizePlace(region) !== country) return null;
     // A board label like "Remote - India" can still require living in a particular city.
-    const nationwide = new RegExp(`\\b(?:fully remote|100% remote|remote(?:ly)? from anywhere) (?:in|across|within) (?:the )?${country}\\b`, "i");
+    const name = country === "United Kingdom" ? "United Kingdom|U\\.?K" :
+      country === "United States" ? "United States|U\\.?S(?:\\.?A)?" : country;
+    const nationwide = new RegExp(`\\b(?:fully remote|100% remote|remote(?:ly)? from anywhere) (?:in|across|within) (?:the )?(?:${name})\\b`, "i");
     if (!nationwide.test(description)) return null;
     return {
       jobLocationType: "TELECOMMUTE",

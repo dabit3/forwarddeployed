@@ -164,6 +164,14 @@ test("a country abbreviation does not count as a second city", () => {
   }
 });
 
+test("remote eligibility can use a country abbreviation in the description", () => {
+  for (const [alias, country] of [["UK", "United Kingdom"], ["US", "United States"], ["USA", "United States"]]) {
+    const job = { ...india, location: "Remote - " + alias, places: ["Remote", country] };
+    const json = JSON.parse(posting.postingJsonLd(job, "Fully remote in the " + alias + ".")!);
+    assert.equal(json.applicantLocationRequirements.name, country);
+  }
+});
+
 test("a remote label does not establish nationwide eligibility", () => {
   assert.equal(posting.postingJsonLd(india, "<p>Expected to be based in Bengaluru.</p>"), null);
   assert.equal(posting.postingJsonLd(india, "<p>Fully remote in Canada.</p>"), null);
