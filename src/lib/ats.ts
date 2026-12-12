@@ -157,7 +157,7 @@ const PLACE_ALIASES: [RegExp, string][] = [
   [/^(nyc|new york.*|ny|brooklyn|manhattan)$/i, "New York"],
   [/^(washington|washington,? d\.?c\.?|dc|d\.c\.|washington dc.*|arlington|reston|mclean)$/i, "Washington, DC"],
   [/^(london.*)$/i, "London"],
-  [/^(seattle.*|bellevue)$/i, "Seattle"],
+  [/^(seattle.*|seatle|bellevue)$/i, "Seattle"],
   [/^(los angeles.*|la|el segundo|santa monica|costa mesa|irvine)$/i, "Los Angeles"],
   [/^(bengaluru|bangalore)$/i, "Bengaluru"],
   [/^s[aã]o paulo$/i, "São Paulo"],
