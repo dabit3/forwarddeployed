@@ -137,6 +137,14 @@ test("resolves short codes against geography, never title, team, company or stat
   assert.deepEqual(filterRoles(roles, { q: "FDE SF", place: "Canada" }), []);
 });
 
+test("distinguishes country codes from company suffixes and prepositions", () => {
+  const roles = groupRoles([job({ company: "Agile Robots SE" })]);
+  assert.deepEqual(filterRoles(roles, { q: "Agile Robots SE" }), roles);
+  assert.deepEqual(filterRoles(roles, { q: "engineer in London" }), roles);
+  assert.deepEqual(filterRoles(roles, { q: "SE" }), []);
+  assert.deepEqual(filterRoles(roles, { q: "IN engineer" }), []);
+});
+
 test("remote search, legacy links and the workplace filter select the same postings", () => {
   const roles = groupRoles([
     job({ id: "acme/1", location: "Boston Hub; Remote", places: ["Boston", "United States"], workplace: "Hybrid", team: "Remote" }),

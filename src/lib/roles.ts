@@ -124,13 +124,18 @@ export function groupRoles(jobs: Job[]): Role[] {
   );
 }
 
-function searchTerm(word: string): (posting: RolePosting) => boolean {
+function searchTerm(word: string, index: number, words: string[]): (posting: RolePosting, company: string) => boolean {
   const token = word.replace(/^[("']+|[.,)"']+$/g, "").replaceAll(".", "");
   if (token === "remote") return (p) => p.remote;
   if (token === "fde") return (p) => /\bfds?es?\b|\bforward[\s\p{Pd}]*deployed\b/u.test(p.text);
   if (token === "fdse") return (p) => /\bfdses?\b|\bforward[\s\p{Pd}]*deployed[\s\p{Pd}]+software\b/u.test(p.text);
   const alias = searchPlaceAlias(token);
-  if (alias) return (p) => p.places.includes(alias);
+  if (alias) {
+    // A company suffix in "Agile Robots SE" isn't a request for Sweden.
+    const suffix = index > 0 ? ` ${words[index - 1]} ${token}` : undefined;
+    return (p, company) => p.places.includes(alias) ||
+      Boolean(suffix && ` ${company.toLowerCase()}`.endsWith(suffix));
+  }
   const parts = locationWords(word);
   return (p) => p.text.includes(word) || (parts.length > 0 && parts.every((part) => p.locationWords.includes(part)));
 }
@@ -139,7 +144,9 @@ export function filterRoles(roles: Role[], f: Filters): Role[] {
   const legacyRemote = f.place?.toLowerCase() === "remote";
   const placeFilter = legacyRemote ? undefined : f.place?.toLowerCase();
   const remote = f.remote || legacyRemote;
-  const terms = (f.q ?? "").normalize("NFKC").toLowerCase().split(/[\s\p{Pd}]+/u).filter(Boolean).map(searchTerm);
+  // Lowercase prepositions before another term aren't country codes ("FDE in London").
+  const terms = (f.q ?? "").normalize("NFKC").replace(/\b(?:in|at|to)\s+(?=\S)/g, "")
+    .toLowerCase().split(/[\s\p{Pd}]+/u).filter(Boolean).map(searchTerm);
   let narrowed = false;
   const result = roles.flatMap((r) => {
     if (f.company && r.companySlug !== f.company) return [];
@@ -147,7 +154,7 @@ export function filterRoles(roles: Role[], f: Filters): Role[] {
     const postings = r.postings.filter((p) => {
       if (remote && !p.remote) return false;
       if (placeFilter && !p.places.some((place) => place.toLowerCase() === placeFilter)) return false;
-      return terms.every((matches) => matches(p));
+      return terms.every((matches) => matches(p, r.company));
     });
     if (!postings.length) return [];
     if (postings.length === r.postings.length) return [r];
