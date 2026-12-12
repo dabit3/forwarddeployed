@@ -404,6 +404,41 @@ article > header a:hover {
   text-align: right;
 }
 
+.posting-locations {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--unit-sm);
+  overflow-wrap: anywhere;
+}
+
+.posting-locations strong,
+.posting-locations a {
+  display: inline-block;
+  padding: var(--unit-xs) var(--unit-sm);
+  border: 1px solid var(--color-light-border);
+  border-radius: 2px;
+}
+
+.posting-locations strong {
+  background: var(--color-light-text);
+  border-color: var(--color-light-text);
+  color: var(--color-light-bg);
+}
+
+.posting-locations details {
+  width: 100%;
+}
+
+.posting-locations summary {
+  cursor: pointer;
+  padding: var(--unit-xs) 0;
+}
+
+.posting-locations details a {
+  margin: var(--unit-xs) 0 var(--unit-xs) var(--unit-sm);
+}
+
 .apply {
   text-align: center;
   margin: 0 0 var(--unit-xl);

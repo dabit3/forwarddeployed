@@ -5,6 +5,11 @@ import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import type { Metadata } from "next";
+import { fetchBoard, type Job } from "../../lib/ats.ts";
+import * as posting from "../../lib/posting.ts";
+import * as roles from "../../lib/roles.ts";
+import { SITE_URL } from "../../lib/site.ts";
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL("./[company]/[id]/page.tsx", import.meta.url), "utf8");
@@ -12,13 +17,18 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 const params = Promise.resolve({ company: "acme", id: "123" });
-const detail = {
-  job: { title: "Forward Deployed Engineer", company: "Acme", places: [], location: "", remote: false },
-  html: "",
-  siblings: [],
+const munich: Job = {
+  id: "acme/123", companySlug: "acme", title: "Forward Deployed Engineer", company: "Acme",
+  location: "Munich, Germany", places: ["Munich", "Germany"], remote: false, workplace: "Hybrid",
+  postedAt: "2025-11-01T09:00:00Z", team: null, compensation: "€100K", url: "https://example.com/munich",
 };
+const india: Job = {
+  ...munich, id: "acme/in+1", location: "Remote - India", places: ["Remote", "India"], remote: true,
+  workplace: "Remote", postedAt: "2025-10-01", compensation: "₹5M", url: "https://example.com/india",
+};
+const detail = { job: munich, html: "<p>Munich team</p>", siblings: [] };
 
-function loadPage(getPosting: () => Promise<unknown>) {
+function loadPage(getPosting: (company: string, id: string) => Promise<unknown>) {
   const notFoundError = new Error("NEXT_NOT_FOUND");
   let notFoundCalls = 0;
   const exports: Record<string, (...args: unknown[]) => Promise<unknown>> = {};
@@ -28,9 +38,11 @@ function loadPage(getPosting: () => Promise<unknown>) {
       if (id === "react/jsx-runtime") return require(id);
       if (id === "next/navigation") return { notFound() { notFoundCalls++; throw notFoundError; } };
       if (id === "@/lib/jobs") return { getPosting, getRoles: async () => [], companies: [] };
-      if (id === "@/lib/roles") return { formatDate: () => "", postingHref: () => "/" };
+      if (id === "@/lib/roles") return roles;
+      if (id === "@/lib/posting") return posting;
       if (id === "@/components/Sidebar") return { default: () => require("react").createElement("nav") };
-      if (["next/link", "@/components/Footer"].includes(id)) return { default: () => null };
+      if (id === "next/link") return require(id);
+      if (id === "@/components/Footer") return { default: () => null };
       throw new Error(`Unexpected import: ${id}`);
     },
   });
@@ -70,10 +82,97 @@ test("job page starts with a skip link to focusable job details", async () => {
   const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
   assert.match(markup, /^<a href="#job-details" class="skip-link">Skip to job details<\/a>/);
   assert.match(markup, /<article id="job-details" role="main" tabindex="-1">/);
+  assert.doesNotMatch(markup, /Choose location/);
 });
 
 test("metadata keeps the generic title for a genuinely absent posting", async () => {
   const route = loadPage(async () => null);
-  const metadata = await route.metadata({ params }) as { title: string };
+  const metadata = await route.metadata({ params }) as Metadata;
   assert.equal(metadata.title, "Forward Deployed");
+  assert.equal(metadata.alternates, undefined);
+});
+
+test("the picker precedes Apply and uses the filtered posting's pay, description and application", async () => {
+  const grouped = roles.groupRoles([munich, india]);
+  const [filtered] = roles.filterRoles(grouped, { place: "India" });
+  assert.equal(grouped[0].href, "/jobs/acme/123");
+  assert.equal(filtered.href, "/jobs/acme/in%2B1");
+  const route = loadPage(async (company, id) => {
+    if (`${company}/${id}` === munich.id) return { ...detail, siblings: [india] };
+    if (`${company}/${id}` === india.id) return { job: india, siblings: [munich], html: "<p>India team</p>" };
+    return null;
+  });
+  const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
+  assert.match(markup, /aria-current="page">Munich, Germany/);
+  assert.match(markup, /href="\/jobs\/acme\/in%2B1">Remote - India<\/a>.*€100K.*class="apply".*example.com\/munich.*Munich team/);
+
+  const remoteParams = Promise.resolve({ company: "acme", id: filtered.href.split("/").pop() });
+  const selected = renderToStaticMarkup(await route.page({ params: remoteParams }) as React.ReactNode);
+  assert.match(selected, /aria-current="page">Remote - India.*href="\/jobs\/acme\/123".*₹5M.*example.com\/india.*India team/);
+  assert.doesNotMatch(selected, /€100K|example.com\/munich|Munich team/);
+  const json = JSON.parse(selected.match(/<script type="application\/ld\+json">(.+?)<\/script>/)![1]);
+  assert.equal(json.jobLocationType, "TELECOMMUTE");
+  assert.equal(json.applicantLocationRequirements.name, "India");
+  assert.equal(json.url, SITE_URL + filtered.href);
+  assert.equal(json.jobLocation, undefined);
+});
+
+test("remote options stay visible before the overflow disclosure in large groups", async () => {
+  const siblings = ["Berlin", "Boston", "London", "Sydney"].map((location) => ({
+    ...munich, location, id: `acme/${location}`,
+  }));
+  const route = loadPage(async () => ({ ...detail, siblings: [...siblings, india] }));
+  const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
+  assert.match(markup, /Remote - India.*<details><summary>2 more<\/summary>.*Sydney<\/a><\/details>/);
+});
+
+test("previews and canonical URLs describe only the selected posting", async () => {
+  const route = loadPage(async () => ({ ...detail, siblings: [india] }));
+  const metadata = await route.metadata({ params }) as Metadata;
+  const canonical = SITE_URL + "/jobs/acme/123";
+  assert.equal(metadata.description, "Forward Deployed Engineer at Acme · Munich, Germany · Hybrid · €100K");
+  assert.equal(metadata.alternates?.canonical, canonical);
+  assert.equal(metadata.openGraph?.url, canonical);
+  assert.equal(metadata.openGraph?.description, metadata.description);
+  assert.equal(metadata.twitter?.description, metadata.description);
+  assert.equal(posting.postingMetadata(india).description, "Forward Deployed Engineer at Acme · Remote - India · ₹5M");
+});
+
+test("JobPosting includes the visible description and escapes script terminators", () => {
+  const title = "Engineer </script><script>test</script>";
+  const value = posting.postingJsonLd({ ...munich, title }, detail.html)!;
+  assert.ok(!value.includes("<"));
+  const json = JSON.parse(value);
+  assert.equal(json["@type"], "JobPosting");
+  assert.equal(json.title, title);
+  assert.equal(json.hiringOrganization.name, "Acme");
+  assert.equal(json.datePosted, "2025-11-01T09:00:00.000Z");
+  assert.equal(json.description, detail.html);
+  assert.equal(json.jobLocation.address.addressLocality, "Munich");
+  assert.equal(json.jobLocation.address.addressCountry, "Germany");
+  assert.equal(json.jobLocationType, undefined);
+});
+
+test("a Greenhouse update date is not used as the original publication date", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({ jobs: [{
+    id: 123, title: munich.title, absolute_url: munich.url, location: { name: munich.location },
+    updated_at: munich.postedAt,
+  }] }));
+  const [job] = await fetchBoard({ name: "Acme", slug: "acme", ats: "greenhouse" });
+  assert.equal(job.postedAt, munich.postedAt);
+  assert.equal(posting.postingJsonLd(job, detail.html), null);
+});
+
+test("no JobPosting without a description, publication date, application or unambiguous location", () => {
+  assert.equal(posting.postingJsonLd(munich, "<br>&nbsp;"), null);
+  for (const patch of [
+    { title: "" }, { company: "" }, { postedAt: null }, { postedAt: "invalid" }, { postedAtIsUpdate: true },
+    { url: "" }, { places: [] }, { ...india, location: "Remote", places: ["Remote"] },
+    { ...india, location: "Remote - Mumbai", places: ["Mumbai", "India", "Remote"] },
+    { ...india, workplace: "Hybrid" },
+    { location: "Virginia", places: ["Virginia", "United States"] },
+    { location: "San Francisco, New York, London", places: ["San Francisco", "United States"] },
+  ]) {
+    assert.equal(posting.postingJsonLd({ ...munich, ...patch }, detail.html), null);
+  }
 });

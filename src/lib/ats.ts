@@ -21,6 +21,7 @@ export interface Job {
   compensation: string | null;
   url: string;
   postedAt: string | null;
+  postedAtIsUpdate?: boolean;
   descriptionHtml?: string;
 }
 
@@ -224,6 +225,13 @@ export function countryOf(raw: string, place: string | null): string | null {
   return null;
 }
 
+/** A region can be useful as a filter without being a valid address locality. */
+export function isKnownCity(place: string): boolean {
+  if (US_CITY.test(place)) return true;
+  if (US_STATE.test(place) || isCountry(place) || /^(england|scotland|wales|korea|republic of korea|deutschland)$/i.test(place)) return false;
+  return countryOf("", place) !== null;
+}
+
 const REGION_NAMES = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
 
 function namedCountries(raw: string): string[] {
@@ -393,6 +401,7 @@ function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
     compensation: greenhousePay(j.pay_input_ranges),
     url: j.absolute_url,
     postedAt: j.first_published ?? j.updated_at ?? null,
+    postedAtIsUpdate: !j.first_published && Boolean(j.updated_at),
     descriptionHtml: j.content ? decodeEntities(j.content) : undefined,
   };
 }
