@@ -43,9 +43,10 @@ function postingLocation(job: Job, paragraphs: string[], headings: string[]) {
       `(?:in|across|within) (?:the )?(?:${name})(?:$|[.!](?: |$))`, "i",
     );
     // A residence requirement anywhere in the description takes precedence over a remote headline.
-    const residence = /\b(?:based|located|resid(?:e|ing)|liv(?:e|ing)) (?:in|within|near|around|close to)\b|\b(?:commuting distance|restricted to|limited to|(?:residents?|applicants?|candidates?) only)\b/i;
+    const residence = /\b(?:based|located|resid(?:e|ing)|liv(?:e|ing)) (?:in|within|near|around|close to)\b|\b(?:commuting distance|(?:residents?|applicants?|candidates?) only)\b/i;
+    const hiringLimit = /(?:^|\b(?:hiring|eligibility|location|role|position|job|remote work|applicants?|candidates?) (?:is |are )?)(?:restricted|limited) to\b/i;
     if (!paragraphs.some((text) => nationwide.test(text))) return null;
-    if (residence.test([...headings, ...paragraphs].join(" "))) return null;
+    if ([...headings, ...paragraphs].some((text) => residence.test(text) || hiringLimit.test(text))) return null;
     return {
       jobLocationType: "TELECOMMUTE",
       applicantLocationRequirements: { "@type": "Country", name: country },
