@@ -180,6 +180,12 @@ test("a remote label does not establish nationwide eligibility", () => {
   assert.equal(posting.postingJsonLd(us, "This role is not fully remote in the US."), null);
 });
 
+test("remote eligibility uses paragraph boundaries but ignores inline formatting", () => {
+  const html = "<h3>Workplace</h3><p>Fully remote in <strong>India</strong>.</p>";
+  assert.ok(posting.postingJsonLd(india, html));
+  assert.equal(posting.postingJsonLd(india, "<p>Not <b>fully remote in India</b>.</p>"), null);
+});
+
 test("only the original publication date qualifies, not an update or republication", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({ jobs: [{
     id: 123, title: munich.title, absolute_url: munich.url, location: { name: munich.location },

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { isCountry, isKnownCity, normalizePlace, type Job } from "./ats.ts";
+import { decodeEntities, isCountry, isKnownCity, normalizePlace, type Job } from "./ats.ts";
 import { postingHref } from "./roles.ts";
 import { SITE_URL } from "./site.ts";
 
@@ -25,7 +25,7 @@ export function postingMetadata(job: Job): Metadata {
   };
 }
 
-function postingLocation(job: Job, description: string) {
+function postingLocation(job: Job, paragraphs: string[]) {
   const countries = job.places.filter(isCountry);
   if (countries.length !== 1 || /[;|/•]|\bor\b/i.test(job.location)) return null;
   const [country] = countries;
@@ -42,7 +42,7 @@ function postingLocation(job: Job, description: string) {
       "(?:^|[.!?] )(?:this (?:role|position|job) is )?(?:fully remote|100% remote|remote(?:ly)? from anywhere) " +
       `(?:in|across|within) (?:the )?(?:${name})(?:$|[.!](?: |$))`, "i",
     );
-    if (!nationwide.test(description)) return null;
+    if (!paragraphs.some((text) => nationwide.test(text))) return null;
     return {
       jobLocationType: "TELECOMMUTE",
       applicantLocationRequirements: { "@type": "Country", name: country },
@@ -65,11 +65,13 @@ function postingLocation(job: Job, description: string) {
 export function postingJsonLd(job: Job, html: string): string | null {
   if (!job.company.trim() || !job.title.trim() || !job.firstPublishedAt) return null;
   if (!/^https?:\/\//i.test(job.url) || !URL.canParse(job.url)) return null;
-  const description = html.replace(/<[^>]*>|&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
-  if (!description) return null;
+  const paragraphs = html.split(/<\/?(?:p|li|h[34]|blockquote)\b[^>]*>/i)
+    .map((block) => decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+  if (!paragraphs.length) return null;
   const date = new Date(job.firstPublishedAt);
   if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now()) return null;
-  const location = postingLocation(job, description);
+  const location = postingLocation(job, paragraphs);
   if (!location) return null;
 
   return JSON.stringify({
