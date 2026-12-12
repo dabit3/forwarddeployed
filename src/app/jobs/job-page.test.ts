@@ -101,7 +101,7 @@ test("the picker precedes Apply and uses the filtered posting's pay, description
   assert.equal(filtered.href, "/jobs/acme/in%2B1");
   const route = loadPage(async (company, id) => {
     if (`${company}/${id}` === munich.id) return { ...detail, siblings: [india] };
-    if (`${company}/${id}` === india.id) return { job: india, siblings: [munich], html: "<p>India team: fully remote in India.</p>" };
+    if (`${company}/${id}` === india.id) return { job: india, siblings: [munich], html: "<p>India team. This role is fully remote in India.</p>" };
     return null;
   });
   const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
@@ -175,6 +175,9 @@ test("remote eligibility can use a country abbreviation in the description", () 
 test("a remote label does not establish nationwide eligibility", () => {
   assert.equal(posting.postingJsonLd(india, "<p>Expected to be based in Bengaluru.</p>"), null);
   assert.equal(posting.postingJsonLd(india, "<p>Fully remote in Canada.</p>"), null);
+  const us = { ...india, location: "Remote - US", places: ["Remote", "United States"] };
+  assert.equal(posting.postingJsonLd(us, "Fully remote in the US Pacific Northwest."), null);
+  assert.equal(posting.postingJsonLd(us, "This role is not fully remote in the US."), null);
 });
 
 test("only the original publication date qualifies, not an update or republication", async (t) => {

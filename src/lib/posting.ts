@@ -37,7 +37,11 @@ function postingLocation(job: Job, description: string) {
     // A board label like "Remote - India" can still require living in a particular city.
     const name = country === "United Kingdom" ? "United Kingdom|U\\.?K" :
       country === "United States" ? "United States|U\\.?S(?:\\.?A)?" : country;
-    const nationwide = new RegExp(`\\b(?:fully remote|100% remote|remote(?:ly)? from anywhere) (?:in|across|within) (?:the )?(?:${name})\\b`, "i");
+    // Require a complete statement, not "not fully remote" or "in the US Pacific Northwest".
+    const nationwide = new RegExp(
+      "(?:^|[.!?] )(?:this (?:role|position|job) is )?(?:fully remote|100% remote|remote(?:ly)? from anywhere) " +
+      `(?:in|across|within) (?:the )?(?:${name})(?:$|[.!](?: |$))`, "i",
+    );
     if (!nationwide.test(description)) return null;
     return {
       jobLocationType: "TELECOMMUTE",
