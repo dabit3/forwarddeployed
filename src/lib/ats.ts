@@ -265,8 +265,11 @@ function namedCountries(raw: string): string[] {
   const countries: string[] = [];
   for (const part of parts) {
     // Disambiguate each country before stripping its city qualifier.
-    const name = /^georgia\b/i.test(part) && GEORGIAN_CITY.test(qualified ?? part)
-      ? GEORGIA.toLowerCase() : part.trim().toLowerCase();
+    if (/^georgia\b/i.test(part) && (/^georgia\s*\(country\)/i.test(part) || GEORGIAN_CITY.test(qualified ?? part))) {
+      countries.push(GEORGIA);
+      continue;
+    }
+    const name = part.trim().toLowerCase();
     const country = /^(us|usa|u\.s\.)$/.test(name) ? "United States" :
       name === "uk" ? "United Kingdom" : COUNTRY_NAMES.get(name);
     if (!country) return [];
