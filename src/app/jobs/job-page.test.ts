@@ -190,6 +190,8 @@ test("remote eligibility uses paragraph boundaries but ignores inline formatting
     "<h3>Fully remote in India</h3><p>Bengaluru applicants only.</p>",
     "<h3>Must live near Delhi</h3><p>Fully remote in India.</p>",
     "<p>Fully remote in India.</p><p>Hiring is limited to Bengaluru.</p>",
+    "<p>Fully remote in India.</p><p>Applications are limited to Bengaluru residents.</p>",
+    "<p>Fully remote in India. Limited to Bengaluru.</p>",
     "<h3>Fully remote in India</h3><p>You must be based in Bengaluru.</p>",
     "<p>Fully remote in India.</p><p>Candidates must live near <strong>Delhi</strong>.</p>",
     "<p>Applicants located in Mumbai only. Fully remote in India.</p>",
