@@ -254,26 +254,26 @@ export function searchPlaceAlias(token: string): string | undefined {
 
 function namedCountries(raw: string): string[] {
   const location = raw.trim();
-  // In "Remote (USA - New York and Boston)" the entire suffix lists cities.
-  const qualified = /^remote\s*\((.+)\)$/i.exec(location)?.[1];
   const qualification =
     /^remote(?:\s+in\s+(?:the\s+)?|\s*[-–]\s*)(.+)$/i.exec(location)?.[1] ??
-    /^(.+?)\s*-\s*remote$/i.exec(location)?.[1] ??
-    qualified?.split(/\s+-\s+/)[0];
+    /^(.+?)\s*[-–]\s*remote$/i.exec(location)?.[1] ??
+    /^remote\s*\((.+)\)$/i.exec(location)?.[1];
   const parts = (qualification ?? location).split(/\s*(?:&|\band\b)\s*/i);
   if (!qualification && parts.length === 1 && !/^georgia\b/i.test(location)) return [];
   const countries: string[] = [];
+  let inCityList = false;
   for (const part of parts) {
-    // Disambiguate each country before stripping its city qualifier.
-    if (/^georgia\b/i.test(part) && (/^georgia\s*\(country\)/i.test(part) || GEORGIAN_CITY.test(qualified ?? part))) {
-      countries.push(GEORGIA);
-      continue;
-    }
-    const name = part.trim().toLowerCase();
-    const country = /^(us|usa|u\.s\.)$/.test(name) ? "United States" :
-      name === "uk" ? "United Kingdom" : COUNTRY_NAMES.get(name);
+    const [label, city] = part.split(/\s+[-–—]\s+/);
+    const name = label.trim().toLowerCase();
+    let country = COUNTRY_NAMES.get(name);
+    if (/^georgia\s*\(country\)/.test(name) || (/^georgia\b/.test(name) && GEORGIAN_CITY.test(part))) country = GEORGIA;
+    if (/^(us|usa|u\.s\.)$/.test(name)) country = "United States";
+    if (name === "uk") country = "United Kingdom";
+    // After "USA - New York and", Boston continues the city list but Canada starts a new country.
+    if (!country && inCityList) continue;
     if (!country) return [];
     countries.push(country);
+    inCityList = Boolean(city);
   }
   return countries;
 }

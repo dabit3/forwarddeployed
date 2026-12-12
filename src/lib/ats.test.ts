@@ -293,6 +293,10 @@ test("indexes each explicitly named country for remote postings", () => {
   }
   assert.deepEqual(splitPlaces(["Remote"], true), ["Remote"]);
   assert.deepEqual(splitPlaces(["Remote in the Americas"], true), ["Remote"]);
+  assert.deepEqual(splitPlaces(["Remote in Canada - Waterloo"], true), ["Remote", "Canada"]);
+  assert.deepEqual(splitPlaces(["Remote (Canada - Toronto and USA)"], true), ["Remote", "Canada", "United States"]);
+  assert.deepEqual(splitPlaces(["Remote - Canada – Toronto & Waterloo and USA - New York and Boston"], true),
+    ["Remote", "Canada", "United States"]);
   assert.deepEqual(splitPlaces(["Research and Development"], false), ["Research and Development"]);
 });
 
