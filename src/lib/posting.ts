@@ -25,7 +25,7 @@ export function postingMetadata(job: Job): Metadata {
   };
 }
 
-function postingLocation(job: Job) {
+function postingLocation(job: Job, description: string) {
   const countries = job.places.filter(isCountry);
   if (countries.length !== 1 || /[;|/•]|\bor\b/i.test(job.location)) return null;
   const [country] = countries;
@@ -34,6 +34,9 @@ function postingLocation(job: Job) {
     if (job.workplace && !job.workplace.startsWith("Remote")) return null;
     const region = job.location.replace(/^remote\s*(?:in\s+(?:the\s+)?|[-–,]\s*)|\s*[-–]\s*remote$/i, "");
     if (/[,()]/.test(region) || normalizePlace(region) !== country) return null;
+    // A board label like "Remote - India" can still require living in a particular city.
+    const nationwide = new RegExp(`\\b(?:fully remote|100% remote|remote(?:ly)? from anywhere) (?:in|across|within) (?:the )?${country}\\b`, "i");
+    if (!nationwide.test(description)) return null;
     return {
       jobLocationType: "TELECOMMUTE",
       applicantLocationRequirements: { "@type": "Country", name: country },
@@ -56,10 +59,11 @@ function postingLocation(job: Job) {
 export function postingJsonLd(job: Job, html: string): string | null {
   if (!job.company.trim() || !job.title.trim() || !job.postedAt || job.postedAtIsUpdate) return null;
   if (!/^https?:\/\//i.test(job.url) || !URL.canParse(job.url)) return null;
-  if (!html.replace(/<[^>]*>|&nbsp;/gi, "").trim()) return null;
+  const description = html.replace(/<[^>]*>|&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
+  if (!description) return null;
   const date = new Date(job.postedAt);
   if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now()) return null;
-  const location = postingLocation(job);
+  const location = postingLocation(job, description);
   if (!location) return null;
 
   return JSON.stringify({
