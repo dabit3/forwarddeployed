@@ -1311,6 +1311,11 @@
   },
   {
     "ats": "greenhouse",
+    "slug": "heraldapi",
+    "name": "Herald"
+  },
+  {
+    "ats": "greenhouse",
     "slug": "heygen",
     "name": "HeyGen"
   },
@@ -1378,6 +1383,11 @@
     "slug": "intercom",
     "ats": "greenhouse",
     "name": "Intercom"
+  },
+  {
+    "ats": "ashby",
+    "slug": "interface",
+    "name": "Interface"
   },
   {
     "ats": "ashby",
@@ -1953,6 +1963,11 @@
     "ats": "lever",
     "slug": "paytm",
     "name": "Paytm"
+  },
+  {
+    "ats": "ashby",
+    "slug": "pelico",
+    "name": "Pelico"
   },
   {
     "ats": "greenhouse",
@@ -2569,6 +2584,11 @@
     "ats": "greenhouse",
     "slug": "stacklok",
     "name": "Stacklok"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "staffbase",
+    "name": "Staffbase"
   },
   {
     "ats": "ashby",
