@@ -221,6 +221,13 @@ test("a failed Greenhouse detail request does not hide explicit FDE roles", asyn
 });
 
 test("normalizes places", () => {
+  assert.deepEqual(splitPlaces(["Seatle, WA; Seattle"], false), ["Seattle", "United States"]);
+  assert.deepEqual(splitPlaces(["Tbilisi, Georgia; Batumi, Georgia; GE-Kutaisi"], false),
+    ["Tbilisi", "Georgia (country)", "Batumi", "Kutaisi"]);
+  assert.deepEqual(splitPlaces(["Remote (Georgia - Tbilisi)"], true), ["Remote", "Georgia (country)"]);
+  assert.deepEqual(splitPlaces(["Georgia (country), Europe"], false), ["Georgia (country)"]);
+  assert.deepEqual(splitPlaces(["Remote - Canada and Georgia (country)"], true), ["Remote", "Canada", "Georgia (country)"]);
+  assert.deepEqual(splitPlaces(["GE-Georgia-Remote"], true), ["Remote", "Georgia (country)"]);
   assert.deepEqual(splitPlaces(["San Francisco, CA; New York City, NY"], false), ["San Francisco", "United States", "New York"]);
   assert.deepEqual(splitPlaces(["Remote - US"], false), ["Remote", "United States"]);
   assert.deepEqual(splitPlaces(["London, United Kingdom"], true), ["London", "United Kingdom", "Remote"]);
@@ -282,11 +289,16 @@ test("indexes each explicitly named country for remote postings", () => {
     "Remote – USA",
     "United States -Remote",
     "Remote (USA - New York City, NY)",
+    "Remote (USA - New York and Boston)",
   ]) {
     assert.deepEqual(splitPlaces([location], false), ["Remote", "United States"], location);
   }
   assert.deepEqual(splitPlaces(["Remote"], true), ["Remote"]);
   assert.deepEqual(splitPlaces(["Remote in the Americas"], true), ["Remote"]);
+  assert.deepEqual(splitPlaces(["Remote in Canada - Waterloo"], true), ["Remote", "Canada"]);
+  assert.deepEqual(splitPlaces(["Remote (Canada - Toronto and USA)"], true), ["Remote", "Canada", "United States"]);
+  assert.deepEqual(splitPlaces(["Remote - Canada – Toronto & Waterloo and USA - New York and Boston"], true),
+    ["Remote", "Canada", "United States"]);
   assert.deepEqual(splitPlaces(["Research and Development"], false), ["Research and Development"]);
 });
 

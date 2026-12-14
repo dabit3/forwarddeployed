@@ -121,6 +121,15 @@ test("expands whole FDE and FDSE tokens and keeps literal hits", () => {
   assert.deepEqual(filterRoles(roles, { q: "fdeveloper" }), []);
 });
 
+test("uses the ATS title normalization for acronym searches", () => {
+  const roles = groupRoles([
+    job({ title: "Ｆｏｒｗａｒｄ Ｄｅｐｌｏｙｅｄ Ｅｎｇｉｎｅｅｒ" }),
+    job({ title: "Forward&#x2011;Deployed Software Engineer" }),
+  ]);
+  assert.deepEqual(filterRoles(roles, { q: "FDE" }), roles);
+  assert.equal(filterRoles(roles, { q: "FDSE" }).length, 1);
+});
+
 test("resolves short codes against geography, never title, team, company or state substrings", () => {
   const roles = groupRoles([
     job({ id: "acme/1", location: "San Francisco, CA", places: ["San Francisco", "United States"] }),
@@ -139,6 +148,41 @@ test("resolves short codes against geography, never title, team, company or stat
   }
   assert.deepEqual(filterRoles(roles, { q: "SF NYC" }), []);
   assert.deepEqual(filterRoles(roles, { q: "FDE SF", place: "Canada" }), []);
+});
+
+test("city aliases find cities in qualified remote locations", () => {
+  const roles = groupRoles([job({
+    location: "Remote (USA - New York City, NY)", places: ["Remote", "United States"], remote: true,
+  })]);
+  assert.deepEqual(filterRoles(roles, { q: "NYC" }), roles);
+  assert.deepEqual(filterRoles(roles, { q: "SF" }), []);
+});
+
+test("country aliases also find explicit countries outside the derived place list", () => {
+  const roles = groupRoles([job({ location: "Dubai, United Arab Emirates", places: ["Dubai"] })]);
+  for (const q of ["AE", "UAE"]) assert.deepEqual(filterRoles(roles, { q }), roles);
+  assert.deepEqual(filterRoles(roles, { q: "US" }), []);
+});
+
+test("country codes don't match overlapping US state names", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1", location: "New Mexico", places: ["New Mexico", "United States"] }),
+    job({ id: "acme/2", location: "Georgia", places: ["Georgia", "United States"] }),
+    job({ id: "acme/3", location: "Mexico City", places: ["Mexico City", "Mexico"] }),
+    job({ id: "acme/4", location: "Tbilisi, Georgia; Boston", places: ["Tbilisi", "Georgia (country)", "Boston", "United States"] }),
+  ]);
+  assert.deepEqual(filterRoles(roles, { q: "MX" })[0].places, ["Mexico City", "Mexico"]);
+  assert.equal(filterRoles(roles, { place: "Georgia" })[0].href, "/jobs/acme/2");
+  assert.equal(filterRoles(roles, { place: "Georgia (country)" })[0].href, "/jobs/acme/4");
+  assert.deepEqual(filterRoles(roles, { q: "GE" })[0].postings.map((p) => p.href), ["/jobs/acme/4"]);
+});
+
+test("distinguishes country codes from company suffixes and prepositions", () => {
+  const roles = groupRoles([job({ company: "Agile Robots SE" })]);
+  assert.deepEqual(filterRoles(roles, { q: "Agile Robots SE" }), roles);
+  assert.deepEqual(filterRoles(roles, { q: "engineer in London" }), roles);
+  assert.deepEqual(filterRoles(roles, { q: "SE" }), []);
+  assert.deepEqual(filterRoles(roles, { q: "IN engineer" }), []);
 });
 
 test("remote search, legacy links and the workplace filter select the same postings", () => {

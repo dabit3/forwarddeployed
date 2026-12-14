@@ -32,7 +32,7 @@ export function resolveApplyUrl(company: Company, job: Pick<Job, "id" | "url">):
 }
 
 // Match words, not arbitrary substrings; ATS titles use Unicode dashes, NBSPs and full-width text.
-function normalizedTitle(title: string): string {
+export function normalizedTitle(title: string): string {
   return decodeEntities(title).normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
 }
 
@@ -159,7 +159,7 @@ const PLACE_ALIASES: [RegExp, string][] = [
   [/^(nyc|new york.*|ny|brooklyn|manhattan)$/i, "New York"],
   [/^(washington|washington,? d\.?c\.?|dc|d\.c\.|washington dc.*|arlington|reston|mclean)$/i, "Washington, DC"],
   [/^(london.*)$/i, "London"],
-  [/^(seattle.*|bellevue)$/i, "Seattle"],
+  [/^(seattle.*|seatle|bellevue)$/i, "Seattle"],
   [/^(los angeles.*|la|el segundo|santa monica|costa mesa|irvine)$/i, "Los Angeles"],
   [/^(bengaluru|bangalore)$/i, "Bengaluru"],
   [/^s[aã]o paulo$/i, "São Paulo"],
@@ -185,6 +185,8 @@ const US_STATE =
 const US_CITY =
   /^(san francisco|sf|sunnyvale|new york|nyc|brooklyn|washington, dc|seattle|los angeles|austin|chicago|boston|san diego|honolulu|atlanta|denver|dallas|houston|miami|philadelphia|pittsburgh|phoenix|salt lake city|portland|detroit|nashville|raleigh|minneapolis|san jose|oakland|cambridge, ma)$/i;
 const UK = /^(uk|united kingdom|england|scotland|wales|london|manchester|edinburgh|bristol)$/i;
+const GEORGIA = "Georgia (country)";
+const GEORGIAN_CITY = /\b(?:tbilisi|batumi|kutaisi)\b/i;
 const COUNTRIES: [RegExp, string][] = [
   [/^(canada|toronto|vancouver|montreal|ottawa)$/i, "Canada"],
   [/^(germany|deutschland|berlin|munich|münchen|hamburg|frankfurt)$/i, "Germany"],
@@ -202,6 +204,7 @@ const COUNTRIES: [RegExp, string][] = [
   [/^(brazil|são paulo|sao paulo)$/i, "Brazil"],
   [/^(mexico|mexico city)$/i, "Mexico"],
   [/^(portugal|lisbon)$/i, "Portugal"],
+  [GEORGIAN_CITY, GEORGIA],
 ];
 
 const COUNTRY_NAMES = new Map(
@@ -232,6 +235,11 @@ export function countryOf(raw: string, place: string | null): string | null {
 
 const REGION_NAMES = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
 
+function regionName(code: string): string | undefined {
+  // Bare "Georgia" is already the US state facet.
+  return code === "GE" ? GEORGIA : REGION_NAMES.of(code);
+}
+
 export function searchPlaceAlias(token: string): string | undefined {
   switch (token) {
     case "sf": return "San Francisco";
@@ -243,24 +251,31 @@ export function searchPlaceAlias(token: string): string | undefined {
   }
   // Don't turn common job terms like AI and ML into Anguilla and Mali.
   if (!/^[a-z]{2}$/.test(token) || /^(ai|ml|pm|qa)$/.test(token)) return undefined;
-  return REGION_NAMES.of(token.toUpperCase());
+  return regionName(token.toUpperCase());
 }
 
 function namedCountries(raw: string): string[] {
   const location = raw.trim();
   const qualification =
     /^remote(?:\s+in\s+(?:the\s+)?|\s*[-–]\s*)(.+)$/i.exec(location)?.[1] ??
-    /^(.+?)\s*-\s*remote$/i.exec(location)?.[1] ??
-    /^remote\s*\(([^)]+)\)$/i.exec(location)?.[1].split(/\s+-\s+/)[0];
+    /^(.+?)\s*[-–]\s*remote$/i.exec(location)?.[1] ??
+    /^remote\s*\((.+)\)$/i.exec(location)?.[1];
   const parts = (qualification ?? location).split(/\s*(?:&|\band\b)\s*/i);
-  if (!qualification && parts.length === 1) return [];
+  if (!qualification && parts.length === 1 && !/^georgia\b/i.test(location)) return [];
   const countries: string[] = [];
+  let inCityList = false;
   for (const part of parts) {
-    const name = part.trim().toLowerCase();
-    const country = /^(us|usa|u\.s\.)$/.test(name) ? "United States" :
-      name === "uk" ? "United Kingdom" : COUNTRY_NAMES.get(name);
+    const [label, city] = part.split(/\s+[-–—]\s+/);
+    const name = label.trim().toLowerCase();
+    let country = COUNTRY_NAMES.get(name);
+    if (/^georgia\s*\(country\)/.test(name) || (/^georgia\b/.test(name) && GEORGIAN_CITY.test(part))) country = GEORGIA;
+    if (/^(us|usa|u\.s\.)$/.test(name)) country = "United States";
+    if (name === "uk") country = "United Kingdom";
+    // After "USA - New York and", Boston continues the city list but Canada starts a new country.
+    if (!country && inCityList) continue;
     if (!country) return [];
     countries.push(country);
+    inCityList = Boolean(city);
   }
   return countries;
 }
@@ -275,10 +290,12 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
         "",
       );
       const [, code, location] = /^([A-Z]{2})-(?![A-Z]{2}-)([A-Z].*?)(?:-Remote)?$/.exec(geographic) ?? [];
-      const region = code && code !== "ZZ" ? REGION_NAMES.of(code) : undefined;
+      const region = code && code !== "ZZ" ? regionName(code) : undefined;
       const part = region ? location : geographic;
       if (/remote/i.test(raw)) out.add("Remote");
-      const countries = region ? [] : namedCountries(part);
+      const countries = region
+        ? (part === REGION_NAMES.of(code) ? [region] : [])
+        : namedCountries(part);
       if (countries.length) {
         for (const country of countries) out.add(country);
         continue;

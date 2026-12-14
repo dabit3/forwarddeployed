@@ -1,4 +1,4 @@
-import { isCountry, searchPlaceAlias, splitPlaces, type Job } from "./ats.ts";
+import { isCountry, normalizedTitle, searchPlaceAlias, splitPlaces, type Job } from "./ats.ts";
 
 export interface Role {
   key: string;
@@ -120,13 +120,28 @@ export function groupRoles(jobs: Job[]): Role[] {
   );
 }
 
-function searchTerm(word: string): (posting: RolePosting) => boolean {
+function searchTerm(word: string, index: number, words: string[]): (posting: RolePosting, company: string) => boolean {
   const token = word.replace(/^[("']+|[.,)"']+$/g, "").replaceAll(".", "");
   if (token === "remote") return (p) => p.remote;
-  if (token === "fde") return (p) => /\bfds?es?\b|\bforward[\s\p{Pd}]*deployed\b/u.test(p.text);
-  if (token === "fdse") return (p) => /\bfdses?\b|\bforward[\s\p{Pd}]*deployed[\s\p{Pd}]+software\b/u.test(p.text);
+  if (token === "fde") return (p) => /\bfds?es?\b|\bforward ?deployed\b/.test(normalizedTitle(p.text));
+  if (token === "fdse") return (p) => /\bfdses?\b|\bforward ?deployed software\b/.test(normalizedTitle(p.text));
   const alias = searchPlaceAlias(token);
-  if (alias) return (p) => p.places.includes(alias);
+  if (alias) {
+    const geography = locationWords(alias);
+    const indexed = isCountry(alias);
+    // A company suffix in "Agile Robots SE" isn't a request for Sweden.
+    const suffix = index > 0 ? ` ${words[index - 1]} ${token}` : undefined;
+    return (p, company) => {
+      if (suffix && ` ${company.toLowerCase()}`.endsWith(suffix)) return true;
+      if (token === "sf" || token === "nyc") {
+        return p.locationWords.includes(token) ||
+          p.locationWords.some((part, i) => part === geography[0] && p.locationWords[i + 1] === geography[1]);
+      }
+      // Prefer indexed countries over loose words in a state like New Mexico.
+      if (indexed) return p.places.includes(alias);
+      return geography.every((part) => p.locationWords.includes(part));
+    };
+  }
   const parts = locationWords(word);
   return (p) => p.text.includes(word) || (parts.length > 0 && parts.every((part) => p.locationWords.includes(part)));
 }
@@ -136,7 +151,9 @@ export function filterRoles(roles: Role[], f: Filters, now = Date.now()): Role[]
   const legacyRemote = f.place?.toLowerCase() === "remote";
   const placeFilter = legacyRemote ? undefined : f.place?.toLowerCase();
   const remote = f.remote || legacyRemote;
-  const terms = (f.q ?? "").normalize("NFKC").toLowerCase().split(/[\s\p{Pd}]+/u).filter(Boolean).map(searchTerm);
+  // Lowercase prepositions before another term aren't country codes ("FDE in London").
+  const terms = (f.q ?? "").normalize("NFKC").replace(/\b(?:in|at|to)\s+(?=\S)/g, "")
+    .toLowerCase().split(/[\s\p{Pd}]+/u).filter(Boolean).map(searchTerm);
   let narrowed = false;
   const result = roles.flatMap((r) => {
     if (f.company && r.companySlug !== f.company) return [];
@@ -148,7 +165,7 @@ export function filterRoles(roles: Role[], f: Filters, now = Date.now()): Role[]
       }
       if (remote && !p.remote) return false;
       if (placeFilter && !p.places.some((place) => place.toLowerCase() === placeFilter)) return false;
-      return terms.every((matches) => matches(p));
+      return terms.every((matches) => matches(p, r.company));
     });
     if (!postings.length) return [];
     if (postings.length === r.postings.length) return [r];
