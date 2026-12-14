@@ -45,7 +45,8 @@ test("groups per-city postings into one role", () => {
   const acme = roles.find((r) => r.companySlug === "acme")!;
   assert.deepEqual(acme.places, ["London", "Paris"]);
   assert.equal(acme.href, "/jobs/acme/2");
-  assert.ok(acme.search.includes("paris"));
+  assert.ok(!("search" in acme));
+  assert.equal(filterRoles(roles, { q: "paris" })[0].href, "/jobs/acme/2");
   assert.equal(acme.postedAt, "2026-10-05T00:00:00Z");
 });
 
@@ -257,7 +258,6 @@ test("groups roles by company, companies A-Z", () => {
     remote: false,
     postedAt: null,
     href: "",
-    search: "",
     postings: [],
   });
   const groups = groupByCompany([role("b", "FDE"), role("a", "FDE"), role("b", "Senior FDE")]);

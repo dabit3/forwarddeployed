@@ -3,10 +3,12 @@ import { unstable_cache } from "next/cache";
 import { cache } from "react";
 import sanitizeHtml from "sanitize-html";
 import companiesData from "../../data/companies.json";
-import { fetchBoard, fetchGreenhouseDescription, isForwardDeployedEngineer, placesForPosting, resolveApplyUrl, type Company, type Job } from "./ats";
+import { fetchBoard, fetchGreenhouseDescription, resolveApplyUrl, type Company, type Job } from "./ats";
+import { TransientError } from "./ats-request";
+import { boardForPosting, HISTORY_HOURS, HOUR, recoverBoards, type Board, type Snapshot } from "./snapshot";
 import { groupRoles, roleTitleKey, type Role } from "./roles";
 
-export const REVALIDATE_SECONDS = 3600;
+export const REVALIDATE_SECONDS = HOUR / 1000;
 const CONCURRENCY = 16;
 
 export const companies = companiesData as Company[];
@@ -15,19 +17,12 @@ export function getCompany(slug: string): Company | undefined {
   return companies.find((c) => c.slug === slug);
 }
 
-// Bump both board and role cache keys when matching changes: these caches contain filtered data.
-// Re-filtering alone can remove old matches, but cannot recover previously excluded postings.
-async function getBoard(company: Company): Promise<Job[]> {
-  const jobs = await unstable_cache(() => fetchBoard(company), ["board-v10-workplace", company.ats, company.slug], {
+// Keep large Ashby and Lever descriptions out of the shared index.
+function getBoard(company: Company): Promise<Job[]> {
+  return unstable_cache(() => fetchBoard(company), ["board-v10-workplace", company.ats, company.slug], {
     revalidate: REVALIDATE_SECONDS,
     tags: ["jobs"],
   })();
-  return jobs
-    .filter((j) => isForwardDeployedEngineer(j.title, j.descriptionHtml ?? ""))
-    .map((j) => ({
-      ...j,
-      places: placesForPosting(j.location, j.remote),
-    }));
 }
 
 async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -44,42 +39,76 @@ async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise
   return out;
 }
 
-async function readAllBoards(): Promise<Job[]> {
-  const boards = await mapPool(companies, CONCURRENCY, async (c) => {
-    try {
-      return await getBoard(c);
-    } catch (err) {
-      console.error(`board ${c.ats}/${c.slug} failed:`, err instanceof Error ? err.message : err);
-      return [];
-    }
-  });
-  return boards.flat();
+async function readBoard(company: Company): Promise<Board> {
+  try {
+    const missingContext: string[] = [];
+    const jobs = company.ats === "greenhouse"
+      ? await fetchBoard(company, (id) => missingContext.push(id))
+      : await getBoard(company);
+    return {
+      jobs: jobs.map((job) => ({ ...job, descriptionHtml: undefined })),
+      missingContext: missingContext.length ? missingContext : undefined,
+    };
+  } catch (err) {
+    console.error(`board ${company.ats}/${company.slug} failed:`, err instanceof Error ? err.message : err);
+    return { jobs: [], unavailable: err instanceof TransientError };
+  }
 }
 
-async function buildRoles(): Promise<Role[]> {
-  return groupRoles(await readAllBoards());
+async function buildSnapshot(): Promise<Snapshot> {
+  const createdAt = Date.now();
+  const boards = await mapPool(companies, CONCURRENCY, readBoard);
+  return { createdAt, boards: Object.fromEntries(companies.map((c, i) => [c.slug, boards[i]])) };
 }
 
-// Reading every board takes seconds, so pages share one cached, fully classified role index.
-// Its key changes with the company list; board/role versions above change with matching rules.
-// Version the role shape too: location filtering needs main's per-posting metadata.
+// The cache now holds classified postings, not serialized roles. Bump the snapshot
+// and board versions when matching changes; role shape changes need no migration.
 const COMPANIES_KEY = createHash("sha1").update(JSON.stringify(companies)).digest("hex").slice(0, 12);
+const builds = new Map<number, Promise<Snapshot>>();
 
-export const getRoles = cache(async (): Promise<Role[]> => {
-  const roles = await unstable_cache(buildRoles, ["roles-v15-workplace", COMPANIES_KEY], {
-    revalidate: REVALIDATE_SECONDS,
+function readHour(hour: number, historical = false) {
+  return unstable_cache(async () => {
+    // A missing historical entry must not trigger another round of ATS requests.
+    if (historical) return null;
+    let build = builds.get(hour);
+    if (!build) {
+      build = buildSnapshot().finally(() => builds.delete(hour));
+      builds.set(hour, build);
+    }
+    return build;
+  }, ["postings-v16-workplace", COMPANIES_KEY, String(hour)], {
+    revalidate: REVALIDATE_SECONDS * (HISTORY_HOURS + 1),
     tags: ["jobs"],
   })();
-  return roles;
+}
+
+// Read history outside unstable_cache: Next bypasses nested cache reads. Never
+// write recovered jobs back with a fresh timestamp, even after repeated errors.
+const getBoards = cache(async () => {
+  const hour = Math.floor(Date.now() / HOUR);
+  const current = await readHour(hour);
+  if (!current) throw new Error("Missing current job snapshot");
+  const boards = await recoverBoards(current, (ago) => readHour(hour - ago, true));
+  return { boards, current };
 });
 
 /** Every posting with its own detail page, including each city of a folded role. */
-export const getPostings = cache(readAllBoards);
+export const getPostings = cache(async () => {
+  const { boards } = await getBoards();
+  return Object.values(boards).flatMap((board) => board.jobs);
+});
 
-const getGreenhouseDescription = (company: Company, id: string) =>
-  unstable_cache(() => fetchGreenhouseDescription(company, id), ["gh-desc-v1", company.slug, id], {
+export const getRoles = cache(async (): Promise<Role[]> => groupRoles(await getPostings()));
+
+async function getDescription(company: Company, id: string) {
+  if (company.ats !== "greenhouse") {
+    const board = await getBoard(company);
+    return board.find((j) => j.id === `${company.slug}/${id}`)?.descriptionHtml;
+  }
+  return unstable_cache(() => fetchGreenhouseDescription(company, id), ["gh-desc-v1", company.slug, id], {
     revalidate: REVALIDATE_SECONDS * 6,
   })();
+}
 
 function clean(html: string): string {
   return sanitizeHtml(html, {
@@ -104,15 +133,16 @@ export interface PostingDetail {
   siblings: Job[];
 }
 
-export async function getPosting(companySlug: string, id: string): Promise<PostingDetail | null> {
+export const getPosting = cache(async (companySlug: string, id: string): Promise<PostingDetail | null> => {
   const company = getCompany(companySlug);
   if (!company) return null;
-  const board = await getBoard(company);
-  const job = board.find((j) => j.id === `${companySlug}/${id}`);
+  const { boards, current } = await getBoards();
+  const jobId = `${companySlug}/${id}`;
+  const board = await boardForPosting(jobId, boards[companySlug], current.boards[companySlug], () => readBoard(company));
+  const job = board.find((j) => j.id === jobId);
   if (!job) return null;
-  let raw = job.descriptionHtml;
-  if (!raw && company.ats === "greenhouse") raw = await getGreenhouseDescription(company, id).catch(() => undefined);
+  const raw = await getDescription(company, id).catch(() => undefined);
   const key = roleTitleKey(job.title);
   const siblings = board.filter((j) => j.id !== job.id && roleTitleKey(j.title) === key);
   return { job: { ...job, url: resolveApplyUrl(company, job) }, html: raw ? clean(raw) : "", siblings };
-}
+});

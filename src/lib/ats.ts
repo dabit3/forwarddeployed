@@ -1,3 +1,5 @@
+import { getJson, TransientError } from "./ats-request.ts";
+
 export type Ats = "greenhouse" | "lever" | "ashby";
 
 export interface Company {
@@ -323,18 +325,6 @@ function postingLocation(location: string, workplace?: string, remoteHint = fals
   return { location, workplace, remote, places: placesForPosting(location, remote) };
 }
 
-const TIMEOUT_MS = 25_000;
-
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { "User-Agent": "forwarddeployed/1.0", Accept: "application/json" },
-  });
-  if (!res.ok) throw new Error(`${res.status} ${url}`);
-  return (await res.json()) as T;
-}
-
 export function decodeEntities(s: string): string {
   return s
     .replace(/&#(x[\da-f]+|\d+);/gi, (entity, value: string) => {
@@ -512,7 +502,7 @@ function fromAshby(company: Company, j: AshbyJob): Job {
 }
 
 /** Fetches a company's board and returns only its forward deployed engineering roles. */
-export async function fetchBoard(company: Company): Promise<Job[]> {
+export async function fetchBoard(company: Company, onMissingContext?: (id: string) => void): Promise<Job[]> {
   const slug = encodeURIComponent(company.slug);
   let jobs: Job[];
   if (company.ats === "greenhouse") {
@@ -541,6 +531,7 @@ export async function fetchBoard(company: Company): Promise<Job[]> {
         try {
           job.descriptionHtml = await fetchGreenhouseDescription(company, job.id.slice(company.slug.length + 1));
         } catch (err) {
+          if (err instanceof TransientError) onMissingContext?.(job.id);
           console.error(`role context ${job.id} failed:`, err instanceof Error ? err.message : err);
         }
       }

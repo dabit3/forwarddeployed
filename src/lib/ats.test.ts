@@ -213,7 +213,9 @@ test("a failed Greenhouse detail request does not hide explicit FDE roles", asyn
     ] });
     return new Response("Unavailable", { status: 503 });
   });
-  const jobs = await fetchBoard({ ats: "greenhouse", slug: "acme", name: "Acme" });
+  const missing: string[] = [];
+  const jobs = await fetchBoard({ ats: "greenhouse", slug: "acme", name: "Acme" }, (id) => missing.push(id));
+  assert.deepEqual(missing, ["acme/2"]);
   assert.deepEqual(jobs.map((j) => j.id), ["acme/1"]);
   assert.equal(errors.mock.callCount(), 1);
 });
