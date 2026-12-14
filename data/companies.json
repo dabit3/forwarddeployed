@@ -366,6 +366,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "black-forest-labs",
+    "name": "Black Forest Labs"
+  },
+  {
+    "ats": "ashby",
     "slug": "blaise",
     "name": "Blaise"
   },
