@@ -656,6 +656,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "comstruct",
+    "name": "comstruct ICT"
+  },
+  {
+    "ats": "ashby",
     "slug": "concourse",
     "name": "Concourse"
   },
@@ -1468,6 +1473,11 @@
     "ats": "ashby",
     "slug": "krakentech",
     "name": "Kraken"
+  },
+  {
+    "ats": "ashby",
+    "slug": "kuro",
+    "name": "Kuro Technology"
   },
   {
     "slug": "labelbox",
