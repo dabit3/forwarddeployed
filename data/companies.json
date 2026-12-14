@@ -366,6 +366,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "black-forest-labs",
+    "name": "Black Forest Labs"
+  },
+  {
+    "ats": "ashby",
     "slug": "blaise",
     "name": "Blaise"
   },
@@ -648,6 +653,11 @@
     "ats": "ashby",
     "slug": "composio",
     "name": "Composio"
+  },
+  {
+    "ats": "ashby",
+    "slug": "comstruct",
+    "name": "comstruct ICT"
   },
   {
     "ats": "ashby",
@@ -1311,6 +1321,11 @@
   },
   {
     "ats": "greenhouse",
+    "slug": "heraldapi",
+    "name": "Herald"
+  },
+  {
+    "ats": "greenhouse",
     "slug": "heygen",
     "name": "HeyGen"
   },
@@ -1378,6 +1393,11 @@
     "slug": "intercom",
     "ats": "greenhouse",
     "name": "Intercom"
+  },
+  {
+    "ats": "ashby",
+    "slug": "interface",
+    "name": "Interface"
   },
   {
     "ats": "ashby",
@@ -1453,6 +1473,11 @@
     "ats": "ashby",
     "slug": "krakentech",
     "name": "Kraken"
+  },
+  {
+    "ats": "ashby",
+    "slug": "kuro",
+    "name": "Kuro Technology"
   },
   {
     "slug": "labelbox",
@@ -1953,6 +1978,11 @@
     "ats": "lever",
     "slug": "paytm",
     "name": "Paytm"
+  },
+  {
+    "ats": "ashby",
+    "slug": "pelico",
+    "name": "Pelico"
   },
   {
     "ats": "greenhouse",
@@ -2569,6 +2599,11 @@
     "ats": "greenhouse",
     "slug": "stacklok",
     "name": "Stacklok"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "staffbase",
+    "name": "Staffbase"
   },
   {
     "ats": "ashby",
