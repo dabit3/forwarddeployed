@@ -70,8 +70,9 @@ async function search(query: string, known: string[]): Promise<Found[]> {
   const prompt = [
     `Search the web for open ${query}.`,
     "Only include postings hosted on jobs.ashbyhq.com, job-boards.greenhouse.io, boards.greenhouse.io or jobs.lever.co.",
-    "Return up to 30 postings, one per company, with the exact posting URL. Skip venture capital portfolio job boards.",
-    `Skip these companies, which are already known: ${known.join(", ")}.`,
+    "Return up to 30 postings, one per job board, with the exact posting URL. Skip venture capital portfolio job boards.",
+    // Skip by board, not company name: a listed company can have more than one board.
+    `Skip postings on these boards, which are already known: ${known.join(", ")}.`,
   ].join("\n");
   const res = await fetch("https://api.x.ai/v1/responses", {
     method: "POST",
@@ -106,14 +107,14 @@ function parseFirstJson(text: string): unknown {
 }
 
 const existing = JSON.parse(await readFile(FILE, "utf8")) as Company[];
-const knownNames = existing.map((c) => c.name);
+const knownBoards = existing.map((c) => `${c.ats}/${c.slug}`);
 
 // Moved or deleted boards fail silently on the site, so report them on every refresh.
 const failing = await findFailingBoards(existing);
 console.log(formatFailures(failing, existing.length));
 await writeFile(FAILING_FILE, `${JSON.stringify(failing, null, 2)}\n`);
 
-const results = await Promise.allSettled(QUERIES.map((q) => search(q, knownNames)));
+const results = await Promise.allSettled(QUERIES.map((q) => search(q, knownBoards)));
 const postings = results.flatMap((r, i) => {
   if (r.status === "fulfilled") return r.value;
   console.warn(`search "${QUERIES[i]}" failed: ${r.reason}`);
