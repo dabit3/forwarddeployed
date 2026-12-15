@@ -6,6 +6,7 @@ import { filterRoles, groupRoles } from "./roles.ts";
 test("keeps forward deployed engineering titles", () => {
   for (const t of [
     "Forward Deployed Engineer",
+    "Senior FDSE",
     "Forward-Deployed Software Engineer - NYC",
     "Manager, Forward Deployed Engineering",
     "AI Engineer - FDE (Forward Deployed Engineer)",
@@ -220,6 +221,13 @@ test("a failed Greenhouse detail request does not hide explicit FDE roles", asyn
 });
 
 test("normalizes places", () => {
+  assert.deepEqual(splitPlaces(["Seatle, WA; Seattle"], false), ["Seattle", "United States"]);
+  assert.deepEqual(splitPlaces(["Tbilisi, Georgia; Batumi, Georgia; GE-Kutaisi"], false),
+    ["Tbilisi", "Georgia (country)", "Batumi", "Kutaisi"]);
+  assert.deepEqual(splitPlaces(["Remote (Georgia - Tbilisi)"], true), ["Remote", "Georgia (country)"]);
+  assert.deepEqual(splitPlaces(["Georgia (country), Europe"], false), ["Georgia (country)"]);
+  assert.deepEqual(splitPlaces(["Remote - Canada and Georgia (country)"], true), ["Remote", "Canada", "Georgia (country)"]);
+  assert.deepEqual(splitPlaces(["GE-Georgia-Remote"], true), ["Remote", "Georgia (country)"]);
   assert.deepEqual(splitPlaces(["San Francisco, CA; New York City, NY"], false), ["San Francisco", "United States", "New York"]);
   assert.deepEqual(splitPlaces(["Remote - US"], false), ["Remote", "United States"]);
   assert.deepEqual(splitPlaces(["London, United Kingdom"], true), ["London", "United Kingdom", "Remote"]);
@@ -242,6 +250,10 @@ test("normalizes locations with hybrid and on-site qualifiers", () => {
 });
 
 test("uses geographic filter labels instead of employer and workplace labels", () => {
+  assert.deepEqual(splitPlaces(["SF Office; NYC HQ; Boston Hub; Office - Bangalore"], false),
+    ["San Francisco", "United States", "New York", "Boston", "Bengaluru", "India"]);
+  assert.deepEqual(splitPlaces(["Sao Paulo; São Paulo Office; Avenida das Nações Unidas, 12901,11° andar São Paulo"], false),
+    ["São Paulo", "Brazil"]);
   assert.deepEqual(splitPlaces(["Credal HQ (Brooklyn, NY)"], false), ["New York", "United States"]);
   assert.deepEqual(splitPlaces(["Acme Office (Seattle, WA)"], false), ["Seattle", "United States"]);
   assert.deepEqual(splitPlaces(["New York Office (Hybrid)"], false), ["New York", "United States"]);
@@ -277,11 +289,16 @@ test("indexes each explicitly named country for remote postings", () => {
     "Remote – USA",
     "United States -Remote",
     "Remote (USA - New York City, NY)",
+    "Remote (USA - New York and Boston)",
   ]) {
     assert.deepEqual(splitPlaces([location], false), ["Remote", "United States"], location);
   }
   assert.deepEqual(splitPlaces(["Remote"], true), ["Remote"]);
   assert.deepEqual(splitPlaces(["Remote in the Americas"], true), ["Remote"]);
+  assert.deepEqual(splitPlaces(["Remote in Canada - Waterloo"], true), ["Remote", "Canada"]);
+  assert.deepEqual(splitPlaces(["Remote (Canada - Toronto and USA)"], true), ["Remote", "Canada", "United States"]);
+  assert.deepEqual(splitPlaces(["Remote - Canada – Toronto & Waterloo and USA - New York and Boston"], true),
+    ["Remote", "Canada", "United States"]);
   assert.deepEqual(splitPlaces(["Research and Development"], false), ["Research and Development"]);
 });
 
@@ -293,6 +310,7 @@ test("uses the ATS workplace type separately from the location filters", async (
     if (url.includes("lever.co")) return Response.json([
       { ...lever, id: "1", workplaceType: "remote" },
       { ...lever, id: "2", workplaceType: "unspecified" },
+      { ...lever, id: "3", workplaceType: "hybrid", categories: { allLocations: ["Boston Hub", "Remote"] } },
     ]);
     if (url.includes("ashbyhq.com")) return Response.json({ jobs: [
       { id: "1", title, jobUrl: url, location: "New York", isRemote: true, workplaceType: "Hybrid" },
@@ -309,10 +327,12 @@ test("uses the ATS workplace type separately from the location filters", async (
     ] });
   });
 
-  const [remote, unspecified] = await fetchBoard({ ats: "lever", slug: "thinkahead", name: "AHEAD" });
+  const [remote, unspecified, leverHybrid] = await fetchBoard({ ats: "lever", slug: "thinkahead", name: "AHEAD" });
   assert.deepEqual(remote.places, ["United States", "Remote"]);
   assert.equal(remote.workplace, "Remote");
   assert.equal(unspecified.workplace, undefined);
+  assert.equal(leverHybrid.remote, false);
+  assert.deepEqual(leverHybrid.places, ["Boston", "United States"]);
 
   const [hybrid, onSite, ashbyRemote, legacyRemote, locationRemote] = await fetchBoard({ ats: "ashby", slug: "example", name: "Example" });
   assert.equal(hybrid.workplace, "Hybrid");
@@ -325,6 +345,32 @@ test("uses the ATS workplace type separately from the location filters", async (
   assert.deepEqual([hybrid, onSite, ashbyRemote, legacyRemote, locationRemote].map((j) => j.remote), [false, false, true, true, true]);
   const greenhouse = await fetchBoard({ ats: "greenhouse", slug: "example", name: "Example" });
   assert.deepEqual(greenhouse.map((j) => j.workplace), ["On-site", "Remote", "Hybrid", "Hybrid (Travel-Required)"]);
+  assert.equal(greenhouse[1].remote, true);
+});
+
+test("recovers Greenhouse posting locations without overwriting real locations or workplace rules", async (t) => {
+  const posting = (id: number, name: string, value: unknown) => ({
+    id, title: "Senior Forward Deployed Engineer", absolute_url: "https://example.com",
+    location: { name }, metadata: [{ name: "Job Posting Location", value }],
+  });
+  t.mock.method(globalThis, "fetch", async () => Response.json({ jobs: [
+    posting(1, "Hybrid", ["Sydney, Australia", " Sweden ", null, ""]),
+    posting(2, "Remote", "Austin, US"),
+    posting(3, "London", ["New York"]),
+    posting(4, "On-site", ["Remote", "SF Office"]),
+    posting(5, "Hybrid", null),
+  ] }));
+  const jobs = await fetchBoard({ ats: "greenhouse", slug: "cloudflare", name: "Cloudflare" });
+  assert.equal(jobs[0].location, "Sydney, Australia; Sweden");
+  assert.equal(jobs[0].workplace, "Hybrid");
+  assert.deepEqual(jobs[0].places, ["Sydney", "Australia", "Sweden"]);
+  assert.equal(jobs[1].workplace, "Remote");
+  assert.deepEqual(jobs[1].places, ["Austin", "United States", "Remote"]);
+  assert.equal(jobs[2].location, "London");
+  assert.deepEqual(jobs[3].places, ["San Francisco", "United States"]);
+  assert.equal(jobs[3].remote, false);
+  assert.equal(jobs[4].location, "Hybrid");
+  assert.equal(filterRoles(groupRoles(jobs), { place: "Sweden" })[0]?.href, "/jobs/cloudflare/1");
 });
 
 test("uses an explicit on-site title location instead of a bare Greenhouse Remote location", async (t) => {

@@ -35,8 +35,8 @@ function heading(f: Filters, companies: CompanyName[]): string {
   const company = f.company ? companies.find((c) => c.slug === f.company)?.name : undefined;
   let h = "Forward Deployed Engineers";
   if (company) h += ` at ${company}`;
-  if (f.place === "Remote") h = `Remote ${h}`;
-  else if (f.place) h += ` in ${f.place}`;
+  if (f.remote) h = `Remote ${h}`;
+  if (f.place) h += ` in ${f.place}`;
   return h;
 }
 
@@ -134,7 +134,7 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
 
   const query = shownFilters.q?.trim();
   const active = { ...shownFilters, q: query };
-  const filtered = Boolean(newOnly || active.place || active.company || active.q);
+  const filtered = Boolean(newOnly || active.place || active.remote || active.company || active.q);
   const byDate = active.sort === "newest";
   // Only the default company list has its own /page/n URLs; any other view starts at its top.
   const linked = !filtered && !byDate;

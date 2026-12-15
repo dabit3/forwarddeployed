@@ -3,6 +3,7 @@
 import type { Company } from "@/lib/ats";
 import { countBy, filterRoles, type Filters, type Role } from "@/lib/roles";
 import FilterLink from "./FilterLink";
+import RemoteFilter from "./RemoteFilter";
 import SearchBox from "./SearchBox";
 
 /** Phone layout: search and two dropdowns pinned to the top instead of the long place and company lists. */
@@ -21,7 +22,8 @@ export default function MobileBar({
   query: string;
   onSearch: (q: string) => void;
 }) {
-  const places = countBy(filterRoles(roles, { ...filters, place: undefined }), (r) => r.places);
+  const places = countBy(filterRoles(roles, { ...filters, place: undefined }), (r) => r.places)
+    .filter(([place]) => place !== "Remote");
   if (filters.place && !places.some(([p]) => p === filters.place)) places.push([filters.place, 0]);
 
   const names = new Map(companies.map((c) => [c.slug, c.name]));
@@ -42,7 +44,10 @@ export default function MobileBar({
         </FilterLink>
       </div>
       <div className="mobile-bar">
-        <SearchBox value={query} onSearch={onSearch} />
+        <div className="mobile-search">
+          <SearchBox value={query} onSearch={onSearch} />
+          <RemoteFilter roles={roles} filters={filters} onSelect={onSelect} />
+        </div>
         <div className="pickers">
           <select
             aria-label="Place"

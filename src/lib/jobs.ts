@@ -19,7 +19,7 @@ export function getCompany(slug: string): Company | undefined {
 
 // Keep large Ashby and Lever descriptions out of the shared index.
 function getBoard(company: Company): Promise<Job[]> {
-  return unstable_cache(() => fetchBoard(company), ["board-v9-greenhouse-onsite", company.ats, company.slug], {
+  return unstable_cache(() => fetchBoard(company), ["board-v10-workplace", company.ats, company.slug], {
     revalidate: REVALIDATE_SECONDS,
     tags: ["jobs"],
   })();
@@ -76,7 +76,7 @@ function readHour(hour: number, historical = false) {
       builds.set(hour, build);
     }
     return build;
-  }, ["postings-v15", COMPANIES_KEY, String(hour)], {
+  }, ["postings-v16-workplace", COMPANIES_KEY, String(hour)], {
     revalidate: REVALIDATE_SECONDS * (HISTORY_HOURS + 1),
     tags: ["jobs"],
   })();

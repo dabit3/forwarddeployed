@@ -1,6 +1,7 @@
 import type { Company } from "@/lib/ats";
 import { countBy, filterRoles, type Filters, type Role } from "@/lib/roles";
 import FilterLink from "./FilterLink";
+import RemoteFilter from "./RemoteFilter";
 import SearchBox from "./SearchBox";
 import StickyColumn from "./StickyColumn";
 
@@ -30,9 +31,8 @@ export default function Sidebar({
   const forPlaces = filterRoles(roles, { ...filters, place: undefined });
   const forCompanies = filterRoles(roles, { ...filters, company: undefined });
   const places = countBy(forPlaces, (r) => r.places);
-  const remote = places.find(([p]) => p === "Remote");
   const cities = places.filter(([p]) => p !== "Remote").slice(0, MAX_PLACES);
-  if (filters.place && filters.place !== "Remote" && !cities.some(([p]) => p === filters.place)) {
+  if (filters.place && !cities.some(([p]) => p === filters.place)) {
     cities.push([filters.place, places.find(([p]) => p === filters.place)?.[1] ?? 0]);
   }
   const companyCounts = new Map(countBy(forCompanies, (r) => [r.companySlug]));
@@ -52,6 +52,7 @@ export default function Sidebar({
           </h1>
         </FilterLink>
         <SearchBox value={query} onSearch={onSearch} />
+        <RemoteFilter roles={roles} filters={filters} onSelect={onSelect} />
         <nav className="places" aria-label="Places">
           <FilterLink to={{ ...filters, place: undefined }} onSelect={onSelect} className="item" current={!filters.place}>
             <span>Everywhere</span>
@@ -59,12 +60,6 @@ export default function Sidebar({
               {plural(forPlaces.length, "role")} at {plural(companyCount, "company").replace("companys", "companies")}
             </small>
           </FilterLink>
-          {remote && (
-            <FilterLink to={{ ...filters, place: "Remote" }} onSelect={onSelect} className="item" current={filters.place === "Remote"}>
-              <span>Remote</span>
-              <small>{plural(remote[1], "role")}</small>
-            </FilterLink>
-          )}
           {cities.map(([place, n]) => (
             <FilterLink key={place} to={{ ...filters, place }} onSelect={onSelect} className="item" current={filters.place === place}>
               <span>{place}</span>

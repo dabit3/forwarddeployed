@@ -34,12 +34,12 @@ export function resolveApplyUrl(company: Company, job: Pick<Job, "id" | "url">):
 }
 
 // Match words, not arbitrary substrings; ATS titles use Unicode dashes, NBSPs and full-width text.
-function normalizedTitle(title: string): string {
+export function normalizedTitle(title: string): string {
   return decodeEntities(title).normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim().toLowerCase();
 }
 
-const FORWARD_DEPLOYED = /\bforward\s*deploy(?:ed|ment)?\b|\bfdes?\b/;
-const ENGINEERING = /\b(?:engineers?|engineering|fdes?|developers?|builders?|software|architects?|architecture|technical staff|data scien(?:tists?|ce)|researchers?|research scientists?|strategists?)\b/;
+const FORWARD_DEPLOYED = /\bforward\s*deploy(?:ed|ment)?\b|\bfds?es?\b/;
+const ENGINEERING = /\b(?:engineers?|engineering|fds?es?|developers?|builders?|software|architects?|architecture|technical staff|data scien(?:tists?|ce)|researchers?|research scientists?|strategists?)\b/;
 // Other names companies use for the same customer-embedded engineering role.
 const SIMILAR_TITLE = new RegExp(
   [
@@ -161,21 +161,25 @@ const PLACE_ALIASES: [RegExp, string][] = [
   [/^(nyc|new york.*|ny|brooklyn|manhattan)$/i, "New York"],
   [/^(washington|washington,? d\.?c\.?|dc|d\.c\.|washington dc.*|arlington|reston|mclean)$/i, "Washington, DC"],
   [/^(london.*)$/i, "London"],
-  [/^(seattle.*|bellevue)$/i, "Seattle"],
+  [/^(seattle.*|seatle|bellevue)$/i, "Seattle"],
   [/^(los angeles.*|la|el segundo|santa monica|costa mesa|irvine)$/i, "Los Angeles"],
   [/^(bengaluru|bangalore)$/i, "Bengaluru"],
+  [/^s[aã]o paulo$/i, "São Paulo"],
   [/^(remote.*|anywhere)$/i, "Remote"],
 ];
 
 export function normalizePlace(raw: string): string | null {
-  const cleaned = raw.replace(/\(.*?\)/g, "").replace(/^[A-Z]{2}-[A-Z]{2}-/, "");
-  const head = cleaned.split(",")[0].trim().replace(/\s+/g, " ");
-  if (!head || /^(hybrid|on-?site|in-?office|office)$/i.test(head)) return null;
+  const cleaned = raw.normalize("NFC").replace(/\(.*?\)/g, "").replace(/^[A-Z]{2}-[A-Z]{2}-/, "");
+  // Some Brazilian boards supply a street address with the city at the end.
+  if (/^(?:avenida|rua)\s.+,.*\bs[aã]o paulo\b/i.test(cleaned)) return "São Paulo";
+  const head = cleaned.split(",")[0].trim()
+    .replace(/^(?:in-?office|office|hq|hub)\b[\s:–-]*|[\s:–-]*\b(?:in-?office|office|hq|hub)$/gi, "")
+    .replace(/\s+/g, " ");
+  if (!head || /^(hybrid|on-?site)$/i.test(head)) return null;
   for (const [re, name] of PLACE_ALIASES) if (re.test(head)) return name;
   if (/^(united states|usa|us|u\.s\.)$/i.test(head)) return "United States";
   if (/^uk$/i.test(head)) return "United Kingdom";
-  const place = head.replace(/\b(office|hq)\b/gi, "").trim();
-  return COUNTRY_NAMES.get(place.toLowerCase()) ?? (place || null);
+  return COUNTRY_NAMES.get(head.toLowerCase()) ?? head;
 }
 
 const US_STATE =
@@ -183,6 +187,8 @@ const US_STATE =
 const US_CITY =
   /^(san francisco|sf|sunnyvale|new york|nyc|brooklyn|washington, dc|seattle|los angeles|austin|chicago|boston|san diego|honolulu|atlanta|denver|dallas|houston|miami|philadelphia|pittsburgh|phoenix|salt lake city|portland|detroit|nashville|raleigh|minneapolis|san jose|oakland|cambridge, ma)$/i;
 const UK = /^(uk|united kingdom|england|scotland|wales|london|manchester|edinburgh|bristol)$/i;
+const GEORGIA = "Georgia (country)";
+const GEORGIAN_CITY = /\b(?:tbilisi|batumi|kutaisi)\b/i;
 const COUNTRIES: [RegExp, string][] = [
   [/^(canada|toronto|vancouver|montreal|ottawa)$/i, "Canada"],
   [/^(germany|deutschland|berlin|munich|münchen|hamburg|frankfurt)$/i, "Germany"],
@@ -200,6 +206,7 @@ const COUNTRIES: [RegExp, string][] = [
   [/^(brazil|são paulo|sao paulo)$/i, "Brazil"],
   [/^(mexico|mexico city)$/i, "Mexico"],
   [/^(portugal|lisbon)$/i, "Portugal"],
+  [GEORGIAN_CITY, GEORGIA],
 ];
 
 const COUNTRY_NAMES = new Map(
@@ -238,21 +245,47 @@ export function isKnownCity(place: string): boolean {
 
 const REGION_NAMES = new Intl.DisplayNames("en", { type: "region", fallback: "none" });
 
+function regionName(code: string): string | undefined {
+  // Bare "Georgia" is already the US state facet.
+  return code === "GE" ? GEORGIA : REGION_NAMES.of(code);
+}
+
+export function searchPlaceAlias(token: string): string | undefined {
+  switch (token) {
+    case "sf": return "San Francisco";
+    case "nyc": return "New York";
+    case "usa": return "United States";
+    case "uk": return "United Kingdom";
+    case "uae": return "United Arab Emirates";
+    case "hk": return "Hong Kong";
+  }
+  // Don't turn common job terms like AI and ML into Anguilla and Mali.
+  if (!/^[a-z]{2}$/.test(token) || /^(ai|ml|pm|qa)$/.test(token)) return undefined;
+  return regionName(token.toUpperCase());
+}
+
 function namedCountries(raw: string): string[] {
   const location = raw.trim();
   const qualification =
     /^remote(?:\s+in\s+(?:the\s+)?|\s*[-–]\s*)(.+)$/i.exec(location)?.[1] ??
-    /^(.+?)\s*-\s*remote$/i.exec(location)?.[1] ??
-    /^remote\s*\(([^)]+)\)$/i.exec(location)?.[1].split(/\s+-\s+/)[0];
+    /^(.+?)\s*[-–]\s*remote$/i.exec(location)?.[1] ??
+    /^remote\s*\((.+)\)$/i.exec(location)?.[1];
   const parts = (qualification ?? location).split(/\s*(?:&|\band\b)\s*/i);
-  if (!qualification && parts.length === 1) return [];
+  if (!qualification && parts.length === 1 && !/^georgia\b/i.test(location)) return [];
   const countries: string[] = [];
+  let inCityList = false;
   for (const part of parts) {
-    const name = part.trim().toLowerCase();
-    const country = /^(us|usa|u\.s\.)$/.test(name) ? "United States" :
-      name === "uk" ? "United Kingdom" : COUNTRY_NAMES.get(name);
+    const [label, city] = part.split(/\s+[-–—]\s+/);
+    const name = label.trim().toLowerCase();
+    let country = COUNTRY_NAMES.get(name);
+    if (/^georgia\s*\(country\)/.test(name) || (/^georgia\b/.test(name) && GEORGIAN_CITY.test(part))) country = GEORGIA;
+    if (/^(us|usa|u\.s\.)$/.test(name)) country = "United States";
+    if (name === "uk") country = "United Kingdom";
+    // After "USA - New York and", Boston continues the city list but Canada starts a new country.
+    if (!country && inCityList) continue;
     if (!country) return [];
     countries.push(country);
+    inCityList = Boolean(city);
   }
   return countries;
 }
@@ -267,10 +300,12 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
         "",
       );
       const [, code, location] = /^([A-Z]{2})-(?![A-Z]{2}-)([A-Z].*?)(?:-Remote)?$/.exec(geographic) ?? [];
-      const region = code && code !== "ZZ" ? REGION_NAMES.of(code) : undefined;
+      const region = code && code !== "ZZ" ? regionName(code) : undefined;
       const part = region ? location : geographic;
       if (/remote/i.test(raw)) out.add("Remote");
-      const countries = region ? [] : namedCountries(part);
+      const countries = region
+        ? (part === REGION_NAMES.of(code) ? [region] : [])
+        : namedCountries(part);
       if (countries.length) {
         for (const country of countries) out.add(country);
         continue;
@@ -290,9 +325,14 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
   return [...out];
 }
 
-export function placesForPosting(location: string, remote: boolean, excludeRemote = false): string[] {
+export function placesForPosting(location: string, remote: boolean): string[] {
   const places = splitPlaces([location], remote);
-  return excludeRemote ? places.filter((place) => place !== "Remote") : places;
+  return remote ? places : places.filter((place) => place !== "Remote");
+}
+
+function postingLocation(location: string, workplace?: string, remoteHint = false) {
+  const remote = workplace ? workplace.startsWith("Remote") : remoteHint || /\b(remote|anywhere)\b/i.test(location);
+  return { location, workplace, remote, places: placesForPosting(location, remote) };
 }
 
 export function decodeEntities(s: string): string {
@@ -361,6 +401,13 @@ function greenhousePay(ranges: GreenhouseJob["pay_input_ranges"]): string | null
   return text.length ? text.join(" / ") : null;
 }
 
+function greenhouseLocations(j: GreenhouseJob): string {
+  const value = j.metadata?.find((m) => /^job posting location$/i.test(m.name.trim()))?.value;
+  return (Array.isArray(value) ? value : [value])
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.trim()).filter(Boolean).join("; ");
+}
+
 function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
   const title = j.title.trim();
   const boardLocation = j.location?.name?.trim() || "";
@@ -373,22 +420,20 @@ function fromGreenhouse(company: Company, j: GreenhouseJob): Job {
     /(?:\s+(?:or|and)\s+|[/&|]\s*)remote$/i.test(titleLocation ?? "")
   );
   const onsiteLocation = remoteOption ? undefined : titleLocation;
-  const location = onsiteLocation || boardLocation;
+  const boardWorkplace = boardLocation.includes("(") ? undefined : workplaceLabel(boardLocation);
+  const fallback = !boardLocation || boardWorkplace ? greenhouseLocations(j) : "";
+  const location = onsiteLocation || fallback || boardLocation;
   const locationType = j.metadata?.find((m) => /location type|workplace/i.test(m.name))?.value;
-  const remote = !onsiteLocation && (/remote/i.test(location) || (typeof locationType === "string" && /remote/i.test(locationType)));
   const workplace = onsiteLocation ? "On-site" : j.metadata
     ?.filter((m) => /location type|workplace|^work (type|arrangement)$/i.test(m.name.trim()))
     .map((m) => workplaceLabel(typeof m.value === "string" ? m.value : undefined))
-    .find(Boolean);
+    .find(Boolean) ?? (fallback ? boardWorkplace : undefined);
   return {
     id: jobId(company, j.id),
     title,
     company: company.name,
     companySlug: company.slug,
-    location,
-    places: splitPlaces([location], remote),
-    remote,
-    workplace,
+    ...postingLocation(location, workplace, typeof locationType === "string" && /remote/i.test(locationType)),
     team: j.departments?.[0]?.name ?? null,
     compensation: greenhousePay(j.pay_input_ranges),
     url: j.absolute_url,
@@ -418,7 +463,6 @@ function money(n: number, currency = "USD"): string {
 function fromLever(company: Company, j: LeverJob): Job {
   const locations = j.categories?.allLocations?.length ? j.categories.allLocations : [j.categories?.location ?? ""];
   const location = locations.filter(Boolean).join("; ");
-  const remote = j.workplaceType === "remote" || /remote/i.test(location);
   const lists = (j.lists ?? []).map((l) => `<h3>${l.text}</h3><ul>${l.content}</ul>`).join("");
   const s = j.salaryRange;
   return {
@@ -426,10 +470,7 @@ function fromLever(company: Company, j: LeverJob): Job {
     title: j.text.trim(),
     company: company.name,
     companySlug: company.slug,
-    location,
-    places: splitPlaces(locations, remote),
-    remote,
-    workplace: workplaceLabel(j.workplaceType),
+    ...postingLocation(location, workplaceLabel(j.workplaceType)),
     team: j.categories?.team ?? null,
     compensation: s?.min && s?.max ? `${money(s.min, s.currency)} – ${money(s.max, s.currency)}` : null,
     url: j.hostedUrl,
@@ -457,17 +498,12 @@ interface AshbyJob {
 function fromAshby(company: Company, j: AshbyJob): Job {
   const locations = [j.location ?? "", ...(j.secondaryLocations ?? []).map((l) => l.location ?? "")].filter(Boolean);
   const location = locations.join("; ");
-  const workplace = workplaceLabel(j.workplaceType);
-  const remote = workplace ? workplace.startsWith("Remote") : Boolean(j.isRemote) || /remote/i.test(location);
   return {
     id: jobId(company, j.id),
     title: j.title.trim(),
     company: company.name,
     companySlug: company.slug,
-    location,
-    places: placesForPosting(location, remote, Boolean(workplace) && !remote),
-    remote,
-    workplace,
+    ...postingLocation(location, workplaceLabel(j.workplaceType), Boolean(j.isRemote)),
     team: j.department || j.team || null,
     compensation: j.compensation?.scrapeableCompensationSalarySummary || j.compensation?.compensationTierSummary || null,
     url: j.jobUrl,
