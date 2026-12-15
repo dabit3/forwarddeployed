@@ -1966,6 +1966,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "palo-it",
+    "name": "PALO IT"
+  },
+  {
+    "ats": "ashby",
     "slug": "parallel",
     "name": "Parallel Web Systems"
   },
