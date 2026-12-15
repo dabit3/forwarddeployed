@@ -1966,6 +1966,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "palo-it",
+    "name": "PALO IT"
+  },
+  {
+    "ats": "ashby",
     "slug": "parallel",
     "name": "Parallel Web Systems"
   },
@@ -2538,6 +2543,11 @@
   {
     "ats": "greenhouse",
     "slug": "spacex",
+    "name": "SpaceX"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "spacexglobal",
     "name": "SpaceX"
   },
   {

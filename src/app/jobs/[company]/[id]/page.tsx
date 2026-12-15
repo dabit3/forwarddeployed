@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import ResultsLink, { PostingLink } from "@/components/ResultsLink";
 import SkipLink from "@/components/SkipLink";
-import { companies, getPosting, getRoles } from "@/lib/jobs";
+import { companies, getPosting, getRoles, type PostingDetail } from "@/lib/jobs";
 import { formatDate, postingHref } from "@/lib/roles";
+import { postingJsonLd, postingMetadata, workplaceLabel } from "@/lib/posting";
 import Footer from "@/components/Footer";
 
 type Params = Promise<{ company: string; id: string }>;
@@ -19,7 +20,41 @@ export function generateStaticParams(): { company: string; id: string }[] {
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { company, id } = await params;
   const detail = await getPosting(decodeURIComponent(company), decodeURIComponent(id));
-  return { title: detail ? `${detail.job.title} at ${detail.job.company} \u00b7 Forward Deployed` : "Forward Deployed" };
+  return detail ? postingMetadata(detail.job) : { title: "Forward Deployed" };
+}
+
+function PostingLocations({ job, siblings }: Pick<PostingDetail, "job" | "siblings">) {
+  if (!siblings.length) return <span>{job.location || "Unspecified"}</span>;
+
+  const alternatives = [...siblings].sort((a, b) =>
+    Number(b.remote) - Number(a.remote) || a.location.localeCompare(b.location),
+  );
+  const options = [job, ...alternatives].map((posting) => {
+    const location = posting.location || "Unspecified";
+    const label = posting.remote && !/remote/i.test(location) ? `${location} · Remote` : location;
+    return { posting, label };
+  });
+  const links = options.map(({ posting, label }) => {
+    const duplicate = options.some((o) => o.posting.id !== posting.id && o.label === label);
+    const text = duplicate ? `${label} · ${posting.id.split("/")[1]}` : label;
+    return posting.id === job.id ? (
+      <strong key={posting.id} aria-current="page">{text}</strong>
+    ) : (
+      <PostingLink key={posting.id} href={postingHref(posting)} sibling>{text}</PostingLink>
+    );
+  });
+
+  return (
+    <nav aria-label="Choose location" className="posting-locations">
+      {links.slice(0, 4)}
+      {links.length > 4 && (
+        <details key={job.id}>
+          <summary>{links.length - 4} more</summary>
+          {links.slice(4)}
+        </details>
+      )}
+    </nav>
+  );
 }
 
 export default async function JobPage({ params }: { params: Params }) {
@@ -30,8 +65,8 @@ export default async function JobPage({ params }: { params: Params }) {
   ]);
   if (!detail) notFound();
   const { job, html, siblings } = detail;
-  const postings = [job, ...siblings];
-  const workplace = job.workplace ?? (job.remote ? "Remote available" : null);
+  const workplace = workplaceLabel(job);
+  const jsonLd = postingJsonLd(job, html);
 
   return (
     <>
@@ -48,7 +83,7 @@ export default async function JobPage({ params }: { params: Params }) {
           <ul className="about-list">
             <li>
               <span>Location</span>
-              <span>{job.location || "Unspecified"}</span>
+              <PostingLocations job={job} siblings={siblings} />
             </li>
             {workplace && (
               <li>
@@ -83,26 +118,9 @@ export default async function JobPage({ params }: { params: Params }) {
               The full description lives on the <a href={job.url}>{job.company} job board</a>.
             </p>
           )}
-
-          {postings.length > 1 && (
-            <>
-              <hr />
-              <ul className="about-list">
-                {postings.map((p) => (
-                  <li key={p.id}>
-                    <span>{p.location || "Unspecified"}</span>
-                    {p.id === job.id ? (
-                      <span className="dim">This posting</span>
-                    ) : (
-                      <PostingLink href={postingHref(p)} sibling>View</PostingLink>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
         </div>
         <Footer />
+        {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />}
       </article>
     </>
   );
