@@ -1,9 +1,10 @@
-import { isCountry, normalizedTitle, searchPlaceAlias, splitPlaces, type Job } from "./ats.ts";
+import { isCountry, normalizedTitle, searchPlaceAlias, splitPlaces, type Company, type Job } from "./ats.ts";
 
 export interface Role {
   key: string;
   title: string;
   company: string;
+  /** Canonical company filter slug, not necessarily the posting's board slug. */
   companySlug: string;
   places: string[];
   remote: boolean;
@@ -75,8 +76,20 @@ function postingDisplayPlaces(job: Job): string[] {
   return matched.length ? matched : localPlaces(job.places);
 }
 
+/** The first registered board for a company supplies its filter slug. */
+export function companyAliases(boards: Pick<Company, "slug" | "name">[]): ReadonlyMap<string, string> {
+  const slugsByName = new Map<string, string>();
+  const aliases = new Map<string, string>();
+  for (const { name, slug } of boards) {
+    const canonical = slugsByName.get(name);
+    if (canonical === undefined) slugsByName.set(name, slug);
+    else aliases.set(slug, canonical);
+  }
+  return aliases;
+}
+
 /** Companies often post one listing per city; fold those into a single role. */
-export function groupRoles(jobs: Job[]): Role[] {
+export function groupRoles(jobs: Job[], aliases?: ReadonlyMap<string, string>): Role[] {
   const roles = new Map<string, Omit<Role, "href" | "postedAt">>();
   for (const job of jobs) {
     const group = `${job.companySlug}:${roleTitleKey(job.title)}`;
@@ -96,7 +109,7 @@ export function groupRoles(jobs: Job[]): Role[] {
         key: `${job.companySlug}:${titleKey(job.title)}`,
         title: job.title,
         company: job.company,
-        companySlug: job.companySlug,
+        companySlug: aliases?.get(job.companySlug) ?? job.companySlug,
         places: [...job.places],
         remote: job.remote,
         postings: [posting],
@@ -184,7 +197,7 @@ export function filtersHref(f: Filters): string {
   return qs ? `/?${qs}` : "/";
 }
 
-export function filtersFromSearch(search: string, roles: Role[] = []): Filters {
+export function filtersFromSearch(search: string, roles: Role[] = [], aliases?: ReadonlyMap<string, string>): Filters {
   const p = new URLSearchParams(search);
   const one = (k: string) => p.get(k)?.trim() || undefined;
   let place = one("place") ?? one("location");
@@ -197,7 +210,8 @@ export function filtersFromSearch(search: string, roles: Role[] = []): Filters {
       place = [...places].find((label) => locationKey(label) === key) ?? place;
     }
   }
-  const filters: Filters = { place, company: one("company"), q: one("q") };
+  const company = one("company");
+  const filters: Filters = { place, company: company && (aliases?.get(company) ?? company), q: one("q") };
   if (legacyRemote || one("remote") === "1") filters.remote = true;
   if (one("sort") === "newest") filters.sort = "newest";
   return filters;

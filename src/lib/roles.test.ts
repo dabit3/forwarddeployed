@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import companies from "../../data/companies.json" with { type: "json" };
 import type { Job } from "./ats.ts";
 import {
   chunk,
+  companyAliases,
+  countBy,
   filterRoles,
   filtersFromSearch,
   filtersHref,
@@ -48,6 +51,32 @@ test("groups per-city postings into one role", () => {
   assert.ok(!("search" in acme));
   assert.equal(filterRoles(roles, { q: "paris" })[0].href, "/jobs/acme/2");
   assert.equal(acme.postedAt, "2026-10-05T00:00:00Z");
+});
+
+test("lists and counts all boards for a company under one filter slug", () => {
+  const aliases = companyAliases(companies);
+  const roles = groupRoles([
+    job({ id: "spacexglobal/1", companySlug: "spacexglobal", company: "SpaceX", places: ["Paris"] }),
+    job({ id: "spacex/1", companySlug: "spacex", company: "SpaceX" }),
+    job({ id: "acme/1", title: "A different role" }),
+  ], aliases);
+  assert.deepEqual(countBy(roles, (r) => [r.companySlug]), [["spacex", 2], ["acme", 1]]);
+  const spaceX = groupByCompany(roles).find(({ slug }) => slug === "spacex")!;
+  assert.equal(spaceX.name, "SpaceX");
+  assert.deepEqual(spaceX.roles.map(({ href }) => href), ["/jobs/spacexglobal/1", "/jobs/spacex/1"]);
+  assert.equal(spaceX.roles[0].key, "spacexglobal:forward deployed engineer");
+
+  for (const slug of ["spacexglobal", "spacex"]) {
+    const filters = filtersFromSearch(`?company=${slug}`, roles, aliases);
+    assert.equal(filtersHref(filters), "/?company=spacex");
+    assert.deepEqual(filterRoles(roles, filters), spaceX.roles);
+  }
+});
+
+test("resolves a board slug even when its board supplies no roles", () => {
+  const aliases = companyAliases(companies);
+  const roles = groupRoles([job({ id: "spacex/1", companySlug: "spacex", company: "SpaceX" })], aliases);
+  assert.deepEqual(filterRoles(roles, filtersFromSearch("?company=spacexglobal", roles, aliases)), roles);
 });
 
 test("folds titles that differ only in punctuation into one role", () => {
