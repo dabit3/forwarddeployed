@@ -2491,6 +2491,11 @@
     "name": "Sitreps"
   },
   {
+    "ats": "greenhouse",
+    "slug": "sixfold",
+    "name": "Sixfold"
+  },
+  {
     "ats": "ashby",
     "slug": "sketchpro",
     "name": "SketchPro"
@@ -2554,6 +2559,11 @@
     "ats": "ashby",
     "slug": "span.app",
     "name": "Span"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "sparksoftcorporation",
+    "name": "Sparksoft"
   },
   {
     "slug": "speakeasy",
