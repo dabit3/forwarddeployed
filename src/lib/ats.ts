@@ -6,6 +6,7 @@ export interface Company {
   slug: string;
   ats: Ats;
   name: string;
+  leverRegion?: "eu";
   applyUrl?: string;
   applyUrls?: Record<string, string>;
 }
@@ -520,7 +521,8 @@ export async function fetchBoard(company: Company, onMissingContext?: (id: strin
     const d = await getJson<{ jobs: GreenhouseJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?pay_transparency=true`);
     jobs = d.jobs.filter((j) => isTitleCandidate(j.title)).map((j) => fromGreenhouse(company, j));
   } else if (company.ats === "lever") {
-    const d = await getJson<LeverJob[]>(`https://api.lever.co/v0/postings/${slug}?mode=json`);
+    const host = company.leverRegion === "eu" ? "api.eu.lever.co" : "api.lever.co";
+    const d = await getJson<LeverJob[]>(`https://${host}/v0/postings/${slug}?mode=json`);
     jobs = d.filter((j) => isTitleCandidate(j.text)).map((j) => fromLever(company, j));
   } else {
     const d = await getJson<{ jobs: AshbyJob[] }>(
@@ -569,7 +571,7 @@ export function isInvestorBoard(slugOrName: string): boolean {
   return INVESTOR_BOARD.test(slugOrName);
 }
 
-export function parseBoardUrl(raw: string): { ats: Ats; slug: string } | null {
+export function parseBoardUrl(raw: string): Pick<Company, "ats" | "slug" | "leverRegion"> | null {
   let u: URL;
   try {
     u = new URL(raw);
@@ -585,6 +587,7 @@ export function parseBoardUrl(raw: string): { ats: Ats; slug: string } | null {
     return null;
   }
   if (host === "jobs.lever.co" && first) return { ats: "lever", slug: first.toLowerCase() };
+  if (host === "jobs.eu.lever.co" && first) return { ats: "lever", slug: first.toLowerCase(), leverRegion: "eu" };
   if (host === "jobs.ashbyhq.com" && first) return { ats: "ashby", slug: decodeURIComponent(first) };
   return null;
 }
