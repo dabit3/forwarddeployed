@@ -1971,6 +1971,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "parallel-bio",
+    "name": "Parallel Bio"
+  },
+  {
+    "ats": "ashby",
     "slug": "parallel",
     "name": "Parallel Web Systems"
   },
