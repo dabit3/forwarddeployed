@@ -1800,6 +1800,11 @@
     "name": "NeuraFlash"
   },
   {
+    "ats": "ashby",
+    "slug": "neuralconcept",
+    "name": "Neural Concept"
+  },
+  {
     "ats": "lever",
     "slug": "neuron7",
     "name": "Neuron7"
