@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { discoveryCandidates } from "./discovery.ts";
 
+test("discovery preserves the Lever region for new boards", () => {
+  const postings = [{ company: "Example GmbH", url: "https://jobs.eu.lever.co/example/123" }];
+  const expected = { ats: "lever", slug: "example", name: "Example", leverRegion: "eu" } as const;
+  assert.deepEqual(discoveryCandidates(postings, []), [expected]);
+  assert.deepEqual(discoveryCandidates(postings, [expected]), []);
+});
+
 test("previously rejected boards are not proposed even if search returns them again", () => {
   const postings = [
     { company: "Red Cell Partners", url: "https://job-boards.greenhouse.io/redcellpartners/jobs/123" },
