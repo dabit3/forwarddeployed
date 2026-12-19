@@ -645,6 +645,11 @@
     "name": "Column"
   },
   {
+    "ats": "ashby",
+    "slug": "comand-ai",
+    "name": "Comand AI"
+  },
+  {
     "slug": "commure",
     "ats": "ashby",
     "name": "Commure"
