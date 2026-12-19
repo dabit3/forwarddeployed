@@ -1,7 +1,7 @@
 :root {
   --color-dark-bg: #3d4340;
   --color-dark-text: #eeeeee;
-  --color-dark-text-dim: #717d78;
+  --color-dark-text-dim: #b1bcb7;
   --color-dark-border: #4c5350;
   --color-light-bg: #eeeeee;
   --color-light-text: #2f3432;
@@ -59,6 +59,15 @@ body {
 
 .skip-link:not(:focus) {
   clip-path: inset(50%);
+}
+
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+article:focus-visible {
+  outline-offset: -3px;
 }
 
 /* - Sidebar ------------------------------------------------------- */
@@ -156,12 +165,12 @@ body {
   border-bottom: 1px solid var(--color-dark-border);
   border-radius: 0;
   padding: var(--unit-xs) 0;
-  outline: none;
   transition: border-color 0.2s ease;
 }
 
 .search input::placeholder {
   color: var(--color-dark-text-dim);
+  opacity: 1;
 }
 
 .search input:focus {
@@ -186,6 +195,87 @@ body {
 
 .side .remote-filter {
   margin-bottom: var(--unit-base);
+}
+
+.place-picker {
+  min-width: 0;
+}
+
+.place-picker button {
+  background: none;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.side .place-picker {
+  margin-bottom: var(--unit-base);
+}
+
+.place-picker dialog {
+  width: 26rem;
+  max-width: calc(100vw - 2rem);
+  height: min(34rem, 80dvh);
+  padding: var(--unit-lg);
+  border: 1px solid var(--color-dark-text-dim);
+  background: var(--color-dark-bg);
+  color: var(--color-dark-text);
+  font-size: var(--font-base);
+}
+
+.place-picker dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.place-picker dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.place-picker .search {
+  display: flex;
+  gap: var(--unit-base);
+  margin: 0;
+  max-width: none;
+}
+
+.place-picker .search input {
+  min-width: 0;
+  font-size: 16px;
+}
+
+.place-picker p,
+.place-options small {
+  color: var(--color-dark-text-dim);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+
+.place-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.place-options a {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--unit-sm);
+  padding: 0.75rem var(--unit-sm);
+  border-top: 1px solid var(--color-dark-border);
+  color: inherit;
+  text-decoration: none;
+  outline-offset: -2px;
+  overflow-wrap: anywhere;
+}
+
+.place-options a:hover,
+.place-options a[aria-current] {
+  background: var(--color-light-text);
+  text-decoration: underline;
 }
 
 /* - Article ------------------------------------------------------- */
@@ -226,10 +316,12 @@ article > header p {
 article > header .sort {
   margin-top: var(--unit-sm);
   font-size: var(--font-sm);
+  text-wrap: balance;
 }
 
 article > header .sort a {
   text-decoration-color: transparent;
+  white-space: nowrap;
 }
 
 article > header .sort a[aria-current] {
@@ -359,6 +451,7 @@ article > header a:hover {
 
 .roles .meta {
   display: block;
+  overflow-wrap: anywhere;
   font-size: var(--font-sm);
   color: var(--color-light-text-dim);
 }
@@ -609,8 +702,7 @@ footer .github-link {
     max-width: none;
     margin: 0;
   }
-  .mobile-bar .search input,
-  .pickers select {
+  .mobile-bar .search input {
     font-size: 16px;
   }
   .pickers {
@@ -618,13 +710,19 @@ footer .github-link {
     grid-template-columns: 1fr 1fr;
     gap: var(--unit-base);
   }
-  .pickers select {
+  .pickers select,
+  .pickers .place-trigger {
     width: 100%;
     min-width: 0;
-    font-family: inherit;
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    text-decoration: none;
+    overflow: hidden;
+    white-space: nowrap;
     color: var(--color-dark-text);
     background: transparent
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23717d78'/%3E%3C/svg%3E")
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23b1bcb7'/%3E%3C/svg%3E")
       right center / 10px 6px no-repeat;
     border: none;
     border-bottom: 1px solid var(--color-dark-border);
@@ -697,6 +795,10 @@ footer .github-link {
   article {
     order: 1;
     min-height: 0;
+  }
+  #results,
+  #results :focus-visible {
+    scroll-margin-top: 8rem;
   }
   article > header {
     padding: var(--unit-lg) 0 var(--unit-xl);

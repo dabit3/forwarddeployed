@@ -1,6 +1,7 @@
 import type { Company } from "@/lib/ats";
 import { countBy, filterRoles, type Filters, type Role } from "@/lib/roles";
 import FilterLink from "./FilterLink";
+import PlacePicker from "./PlacePicker";
 import RemoteFilter from "./RemoteFilter";
 import SearchBox from "./SearchBox";
 import StickyColumn from "./StickyColumn";
@@ -30,12 +31,12 @@ export default function Sidebar({
 }) {
   const forPlaces = filterRoles(roles, { ...filters, place: undefined });
   const forCompanies = filterRoles(roles, { ...filters, company: undefined });
-  const places = countBy(forPlaces, (r) => r.places);
+  const places = countBy(forPlaces, (r) => r.places, filters.place);
   const cities = places.filter(([p]) => p !== "Remote").slice(0, MAX_PLACES);
   if (filters.place && !cities.some(([p]) => p === filters.place)) {
     cities.push([filters.place, places.find(([p]) => p === filters.place)?.[1] ?? 0]);
   }
-  const companyCounts = new Map(countBy(forCompanies, (r) => [r.companySlug]));
+  const companyCounts = new Map(countBy(forCompanies, (r) => [r.companySlug], filters.company));
   const names = new Map(companies.map((c) => [c.slug, c.name]));
   const companyList = [...companyCounts.keys()].sort((a, b) =>
     (names.get(a) ?? a).toLowerCase().localeCompare((names.get(b) ?? b).toLowerCase()),
@@ -54,6 +55,7 @@ export default function Sidebar({
         <SearchBox value={query} onSearch={onSearch} />
         <RemoteFilter roles={roles} filters={filters} onSelect={onSelect} />
         <nav className="places" aria-label="Places">
+          <PlacePicker places={places} filters={filters} onSelect={onSelect} />
           <FilterLink to={{ ...filters, place: undefined }} onSelect={onSelect} className="item" current={!filters.place}>
             <span>Everywhere</span>
             <small>

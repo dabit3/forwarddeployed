@@ -1,7 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { roleListKey } from "./roles.ts";
-import { debounceScrollSave, roleScrollTop } from "./scroll.ts";
+import { debounceScrollSave, roleScrollTop, savedRoleList } from "./scroll.ts";
+
+test("restores pages and explicit company expansion only for the matching results entry", () => {
+  const list = roleListKey({ days: 30, place: "Seattle" }, 1);
+  const roleList = { list, count: 3, expanded: ["acme", "beta"] };
+  assert.deepEqual(savedRoleList({ roleList }, list), roleList);
+  assert.deepEqual(savedRoleList({ roleList }, "/@1"), { list: "/@1", count: 1 });
+  assert.deepEqual(savedRoleList({ roleList: { ...roleList, expanded: [] } }, list).expanded, []);
+  for (const expanded of [undefined, "acme", [null]]) {
+    assert.deepEqual(savedRoleList({ roleList: { ...roleList, expanded } }, list), { list, count: 3 });
+  }
+  assert.deepEqual(savedRoleList({ roleList: { list, count: -2 } }, list), { list, count: 1 });
+});
 
 test("restores a history entry's article offset for the same role list", () => {
   for (const list of [roleListKey({}, 1), roleListKey({ q: "OpenAI" }, 1), roleListKey({ sort: "newest" }, 1), roleListKey({}, 1, true)]) {
