@@ -2796,6 +2796,11 @@
     "name": "The General Intelligence Company of New York"
   },
   {
+    "ats": "ashby",
+    "slug": "sfcompute",
+    "name": "The San Francisco Compute Company"
+  },
+  {
     "ats": "lever",
     "slug": "theodo",
     "name": "Theodo"
