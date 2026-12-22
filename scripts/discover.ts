@@ -69,7 +69,7 @@ async function search(query: string, known: string[]): Promise<Found[]> {
   if (!key) throw new Error("XAI_API_KEY is not set");
   const prompt = [
     `Search the web for open ${query}.`,
-    "Only include postings hosted on jobs.ashbyhq.com, job-boards.greenhouse.io, boards.greenhouse.io or jobs.lever.co.",
+    "Only include postings hosted on jobs.ashbyhq.com, job-boards.greenhouse.io, boards.greenhouse.io, jobs.lever.co or jobs.eu.lever.co.",
     "Return up to 30 postings, one per job board, with the exact posting URL. Skip venture capital portfolio job boards.",
     // Skip by board, not company name: a listed company can have more than one board.
     `Skip postings on these boards, which are already known: ${known.join(", ")}.`,

@@ -19,7 +19,9 @@ export function getCompany(slug: string): Company | undefined {
 
 // Keep large Ashby and Lever descriptions out of the shared index.
 function getBoard(company: Company): Promise<Job[]> {
-  return unstable_cache(() => fetchBoard(company), ["board-v10-workplace", company.ats, company.slug], {
+  const key = ["board-v10-workplace", company.ats, company.slug];
+  if (company.leverRegion) key.push(company.leverRegion);
+  return unstable_cache(() => fetchBoard(company), key, {
     revalidate: REVALIDATE_SECONDS,
     tags: ["jobs"],
   })();

@@ -433,7 +433,27 @@ test("parses board urls", () => {
   assert.deepEqual(parseBoardUrl("https://job-boards.greenhouse.io/Anthropic/jobs/1"), { ats: "greenhouse", slug: "anthropic" });
   assert.deepEqual(parseBoardUrl("https://boards.greenhouse.io/embed/job_app?for=vercel&token=1"), { ats: "greenhouse", slug: "vercel" });
   assert.deepEqual(parseBoardUrl("https://jobs.lever.co/palantir/xyz/apply"), { ats: "lever", slug: "palantir" });
+  assert.deepEqual(parseBoardUrl("https://jobs.eu.lever.co/Example/xyz/apply"), { ats: "lever", slug: "example", leverRegion: "eu" });
   assert.equal(parseBoardUrl("https://example.com/jobs"), null);
+});
+
+test("uses the regional Lever API without changing the posting or its hosted URL", async (t) => {
+  const requests: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    requests.push(url);
+    const host = new URL(url).hostname === "api.eu.lever.co" ? "jobs.eu.lever.co" : "jobs.lever.co";
+    return Response.json([{ id: "123", text: "Forward Deployed Engineer", hostedUrl: `https://${host}/example/123` }]);
+  });
+  const company = { ats: "lever", slug: "example", name: "Example" } as const;
+  const [global] = await fetchBoard(company);
+  const [eu] = await fetchBoard({ ...company, leverRegion: "eu" });
+  assert.deepEqual(requests, [
+    "https://api.lever.co/v0/postings/example?mode=json",
+    "https://api.eu.lever.co/v0/postings/example?mode=json",
+  ]);
+  assert.equal(eu.id, "example/123");
+  assert.equal(global.url, "https://jobs.lever.co/example/123");
+  assert.equal(eu.url, "https://jobs.eu.lever.co/example/123");
 });
 
 test("flags venture capital portfolio boards", () => {
