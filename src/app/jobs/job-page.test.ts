@@ -12,10 +12,23 @@ import * as roles from "../../lib/roles.ts";
 import { SITE_URL } from "../../lib/site.ts";
 
 const require = createRequire(import.meta.url);
-const source = readFileSync(new URL("./[company]/[id]/page.tsx", import.meta.url), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-}).outputText;
+function compile(path: string) {
+  const source = readFileSync(new URL(path, import.meta.url), "utf8");
+  return ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+}
+const compiled = compile("./[company]/[id]/page.tsx");
+const skipLink = {};
+runInNewContext(compile("../../components/SkipLink.tsx"), { exports: skipLink, require });
+const resultsLink = {};
+runInNewContext(compile("../../components/ResultsLink.tsx"), {
+  exports: resultsLink,
+  require(id: string) {
+    if (id === "next/navigation") return { useRouter: () => ({}), usePathname: () => "/jobs/acme/123" };
+    return require(id);
+  },
+});
 const params = Promise.resolve({ company: "acme", id: "123" });
 const munich: Job = {
   id: "acme/123", companySlug: "acme", title: "Forward Deployed Engineer", company: "Acme",
@@ -43,7 +56,8 @@ function loadPage(getPosting: (company: string, id: string) => Promise<unknown>)
       if (id === "@/lib/roles") return roles;
       if (id === "@/lib/posting") return posting;
       if (id === "@/components/Sidebar") return { default: () => require("react").createElement("nav") };
-      if (id === "next/link") return require(id);
+      if (id === "@/components/SkipLink") return skipLink;
+      if (id === "@/components/ResultsLink") return resultsLink;
       if (id === "@/components/Footer") return { default: () => null };
       throw new Error(`Unexpected import: ${id}`);
     },
@@ -84,6 +98,7 @@ test("job page starts with a skip link to focusable job details", async () => {
   const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
   assert.match(markup, /^<a href="#job-details" class="skip-link">Skip to job details<\/a>/);
   assert.match(markup, /<article id="job-details" role="main" tabindex="-1">/);
+  assert.match(markup, /href="\/">All roles<\/a>/);
   assert.doesNotMatch(markup, /Choose location/);
 });
 
