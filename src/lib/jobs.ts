@@ -5,7 +5,7 @@ import sanitizeHtml from "sanitize-html";
 import companiesData from "../../data/companies.json";
 import { fetchBoard, fetchGreenhouseDescription, resolveApplyUrl, type Company, type Job } from "./ats";
 import { TransientError } from "./ats-request";
-import { assertSnapshotCoverage, boardForPosting, HISTORY_HOURS, HOUR, recoverBoards, type Board, type Snapshot } from "./snapshot";
+import { assertSnapshotCoverage, boardForPosting, HISTORY_HOURS, HOUR, IncompleteSnapshotError, recoverBoards, type Board, type Snapshot } from "./snapshot";
 import { companyAliases, groupRoles, roleTitleKey, type Role } from "./roles";
 
 export const REVALIDATE_SECONDS = HOUR / 1000;
@@ -59,7 +59,9 @@ async function readBoard(company: Company): Promise<Board> {
 async function buildSnapshot(): Promise<Snapshot> {
   const createdAt = Date.now();
   const boards = await mapPool(companies, CONCURRENCY, readBoard);
-  return { createdAt, boards: Object.fromEntries(companies.map((c, i) => [c.slug, boards[i]])) };
+  const snapshot = { createdAt, boards: Object.fromEntries(companies.map((c, i) => [c.slug, boards[i]])) };
+  assertSnapshotCoverage(snapshot);
+  return snapshot;
 }
 
 // The cache now holds classified postings, not serialized roles. Bump the snapshot
@@ -77,7 +79,7 @@ function readHour(hour: number, historical = false) {
       builds.set(hour, build);
     }
     return build;
-  }, ["postings-v16-workplace", COMPANIES_KEY, String(hour)], {
+  }, ["postings-v17-workplace", COMPANIES_KEY, String(hour)], {
     revalidate: REVALIDATE_SECONDS * (HISTORY_HOURS + 1),
     tags: ["jobs"],
   })();
@@ -87,16 +89,19 @@ function readHour(hour: number, historical = false) {
 // write recovered jobs back with a fresh timestamp, even after repeated errors.
 const getBoards = cache(async () => {
   const hour = Math.floor(Date.now() / HOUR);
-  const current = await readHour(hour);
+  const current = await readHour(hour).catch((error: unknown) => {
+    if (error instanceof IncompleteSnapshotError) return error.snapshot;
+    throw error;
+  });
   if (!current) throw new Error("Missing current job snapshot");
   const boards = await recoverBoards(current, (ago) => readHour(hour - ago, true));
-  assertSnapshotCoverage(boards);
   return { boards, current };
 });
 
 /** Every posting with its own detail page, including each city of a folded role. */
 export const getPostings = cache(async () => {
-  const { boards } = await getBoards();
+  const { boards, current } = await getBoards();
+  assertSnapshotCoverage({ createdAt: current.createdAt, boards });
   return Object.values(boards).flatMap((board) => board.jobs);
 });
 
