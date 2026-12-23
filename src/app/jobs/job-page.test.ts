@@ -10,6 +10,7 @@ import { fetchBoard, type Job } from "../../lib/ats.ts";
 import * as posting from "../../lib/posting.ts";
 import * as roles from "../../lib/roles.ts";
 import { SITE_URL } from "../../lib/site.ts";
+import * as snapshot from "../../lib/snapshot.ts";
 
 const require = createRequire(import.meta.url);
 const source = readFileSync(new URL("./[company]/[id]/page.tsx", import.meta.url), "utf8");
@@ -30,7 +31,7 @@ const india: Job = {
 };
 const detail = { job: munich, html: "<p>Munich team</p>", siblings: [] };
 
-function loadPage(getPosting: (company: string, id: string) => Promise<unknown>) {
+function loadPage(getPosting: (company: string, id: string) => Promise<unknown>, getRoles = async () => []) {
   const notFoundError = new Error("NEXT_NOT_FOUND");
   let notFoundCalls = 0;
   const exports: Record<string, (...args: unknown[]) => Promise<unknown>> = {};
@@ -39,9 +40,10 @@ function loadPage(getPosting: (company: string, id: string) => Promise<unknown>)
     require(id: string) {
       if (id === "react/jsx-runtime") return require(id);
       if (id === "next/navigation") return { notFound() { notFoundCalls++; throw notFoundError; } };
-      if (id === "@/lib/jobs") return { getPosting, getRoles: async () => [], companies: [] };
+      if (id === "@/lib/jobs") return { getPosting, getRoles, companies: [] };
       if (id === "@/lib/roles") return roles;
       if (id === "@/lib/posting") return posting;
+      if (id === "@/lib/snapshot") return snapshot;
       if (id === "@/components/Sidebar") return { default: () => require("react").createElement("nav") };
       if (id === "next/link") return require(id);
       if (id === "@/components/Footer") return { default: () => null };
@@ -76,6 +78,15 @@ test("job page and metadata render a successfully fetched posting", async () => 
   assert.ok(await route.page({ params }));
   const metadata = await route.metadata({ params }) as { title: string };
   assert.equal(metadata.title, "Forward Deployed Engineer at Acme · Forward Deployed");
+  assert.equal(route.notFoundCalls(), 0);
+});
+
+test("healthy posting renders without catalog counts during an unrelated snapshot failure", async () => {
+  const err = new snapshot.IncompleteSnapshotError({ createdAt: 0, boards: {} }, 25, 100);
+  const route = loadPage(async () => detail, async () => { throw err; });
+  const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
+  assert.match(markup, /Munich team/);
+  assert.doesNotMatch(markup, /<nav/);
   assert.equal(route.notFoundCalls(), 0);
 });
 

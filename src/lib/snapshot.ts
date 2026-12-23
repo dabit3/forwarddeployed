@@ -59,3 +59,20 @@ export async function recoverBoards(
   }
   return boards;
 }
+
+export class IncompleteSnapshotError extends Error {
+  readonly snapshot: Snapshot;
+
+  constructor(snapshot: Snapshot, unavailable: number, total: number) {
+    super(`Incomplete job snapshot: ${unavailable} of ${total} boards are unavailable`);
+    this.snapshot = snapshot;
+  }
+}
+
+export function assertSnapshotCoverage(snapshot: Snapshot): void {
+  const all = Object.values(snapshot.boards);
+  const unavailable = all.filter((board) => board.unavailable).length;
+  if (unavailable >= 5 && (unavailable >= 25 || unavailable / all.length >= 0.05)) {
+    throw new IncompleteSnapshotError(snapshot, unavailable, all.length);
+  }
+}

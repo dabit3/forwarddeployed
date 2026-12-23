@@ -5,6 +5,7 @@ import Sidebar from "@/components/Sidebar";
 import { companies, getPosting, getRoles, type PostingDetail } from "@/lib/jobs";
 import { formatDate, postingHref } from "@/lib/roles";
 import { postingJsonLd, postingMetadata, workplaceLabel } from "@/lib/posting";
+import { IncompleteSnapshotError } from "@/lib/snapshot";
 import Footer from "@/components/Footer";
 
 type Params = Promise<{ company: string; id: string }>;
@@ -60,7 +61,10 @@ export default async function JobPage({ params }: { params: Params }) {
   const { company, id } = await params;
   const [detail, roles] = await Promise.all([
     getPosting(decodeURIComponent(company), decodeURIComponent(id)),
-    getRoles(),
+    getRoles().catch((error: unknown) => {
+      if (error instanceof IncompleteSnapshotError) return null;
+      throw error;
+    }),
   ]);
   if (!detail) notFound();
   const { job, html, siblings } = detail;
@@ -72,7 +76,7 @@ export default async function JobPage({ params }: { params: Params }) {
       <a href="#job-details" className="skip-link">
         Skip to job details
       </a>
-      <Sidebar roles={roles} companies={companies} filters={{}} />
+      {roles && <Sidebar roles={roles} companies={companies} filters={{}} />}
       <article id="job-details" role="main" tabIndex={-1}>
         <header>
           <Link href="/" className="back">

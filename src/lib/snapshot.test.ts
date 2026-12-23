@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Job } from "./ats.ts";
-import { boardForPosting, HISTORY_HOURS, HOUR, recoverBoards, type Snapshot } from "./snapshot.ts";
+import { assertSnapshotCoverage, boardForPosting, HISTORY_HOURS, HOUR, IncompleteSnapshotError, recoverBoards, type Board, type Snapshot } from "./snapshot.ts";
 
 const now = Date.UTC(2026, 0, 1);
 const job = (id: string) => ({ id } as Job);
@@ -60,4 +60,30 @@ test("recover only the affected context lookups, not unrelated or removed postin
 test("a healthy snapshot needs no history reads", async () => {
   const current = { createdAt: now, boards: { acme: { jobs: [] } } };
   assert.deepEqual(await recoverBoards(current, async () => assert.fail("unexpected read")), current.boards);
+});
+
+function snapshotBoards(total: number, unavailable: number): Record<string, Board> {
+  return Object.fromEntries(Array.from({ length: total }, (_, i) => [
+    `board-${i}`, i < unavailable ? failed : { jobs: [] },
+  ]));
+}
+
+test("snapshot coverage rejects mass failures but allows isolated failures and authoritative empty boards", () => {
+  const snapshot = (boards: Record<string, Board>) => ({ createdAt: now, boards });
+  assert.doesNotThrow(() => assertSnapshotCoverage(snapshot({})));
+  assert.doesNotThrow(() => assertSnapshotCoverage(snapshot(snapshotBoards(100, 1))));
+  assert.doesNotThrow(() => assertSnapshotCoverage(snapshot(snapshotBoards(100, 4))));
+  assert.doesNotThrow(() => assertSnapshotCoverage(snapshot(snapshotBoards(623, 24))));
+  assert.throws(() => assertSnapshotCoverage(snapshot(snapshotBoards(100, 5))), /5 of 100 boards/);
+  const incomplete = snapshot(snapshotBoards(623, 25));
+  assert.throws(() => assertSnapshotCoverage(incomplete), (error) =>
+    error instanceof IncompleteSnapshotError && error.snapshot === incomplete && /25 of 623 boards/.test(error.message));
+});
+
+test("snapshot coverage is checked after history recovers unavailable boards", async () => {
+  const current = { createdAt: now, boards: snapshotBoards(100, 10) };
+  const previous = { createdAt: now - HOUR, boards: snapshotBoards(100, 1) };
+  assertSnapshotCoverage({ ...current, boards: await recoverBoards(current, async () => previous, now) });
+  const unrecovered = await recoverBoards(current, async () => null, now);
+  assert.throws(() => assertSnapshotCoverage({ ...current, boards: unrecovered }), /10 of 100 boards/);
 });
