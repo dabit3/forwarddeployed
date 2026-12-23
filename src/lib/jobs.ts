@@ -5,7 +5,7 @@ import sanitizeHtml from "sanitize-html";
 import companiesData from "../../data/companies.json";
 import { fetchBoard, fetchGreenhouseDescription, resolveApplyUrl, type Company, type Job } from "./ats";
 import { TransientError } from "./ats-request";
-import { boardForPosting, HISTORY_HOURS, HOUR, recoverBoards, type Board, type Snapshot } from "./snapshot";
+import { assertSnapshotCoverage, boardForPosting, HISTORY_HOURS, HOUR, recoverBoards, type Board, type Snapshot } from "./snapshot";
 import { companyAliases, groupRoles, roleTitleKey, type Role } from "./roles";
 
 export const REVALIDATE_SECONDS = HOUR / 1000;
@@ -90,6 +90,7 @@ const getBoards = cache(async () => {
   const current = await readHour(hour);
   if (!current) throw new Error("Missing current job snapshot");
   const boards = await recoverBoards(current, (ago) => readHour(hour - ago, true));
+  assertSnapshotCoverage(boards);
   return { boards, current };
 });
 
