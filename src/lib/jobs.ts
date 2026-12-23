@@ -5,13 +5,14 @@ import sanitizeHtml from "sanitize-html";
 import companiesData from "../../data/companies.json";
 import { fetchBoard, fetchGreenhouseDescription, resolveApplyUrl, type Company, type Job } from "./ats";
 import { TransientError } from "./ats-request";
+import { activeCompanies, type CompanyRegistryEntry } from "./company-registry";
 import { assertSnapshotCoverage, boardForPosting, HISTORY_HOURS, HOUR, IncompleteSnapshotError, recoverBoards, type Board, type Snapshot } from "./snapshot";
 import { companyAliases, groupRoles, roleTitleKey, type Role } from "./roles";
 
 export const REVALIDATE_SECONDS = HOUR / 1000;
 const CONCURRENCY = 16;
 
-export const companies = companiesData as Company[];
+export const companies = activeCompanies(companiesData as CompanyRegistryEntry[]);
 const aliases = companyAliases(companies);
 
 export function getCompany(slug: string): Company | undefined {

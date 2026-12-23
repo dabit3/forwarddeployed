@@ -1,5 +1,5 @@
-import rejectedBoards from "../../data/rejected-boards.json" with { type: "json" };
 import { isInvestorBoard, parseBoardUrl, type Company } from "./ats.ts";
+import type { CompanyRegistryEntry } from "./company-registry.ts";
 
 export interface Found {
   company: string;
@@ -10,12 +10,8 @@ function boardKey({ ats, slug }: { ats: string; slug: string }): string {
   return `${ats}:${slug.toLowerCase()}`;
 }
 
-const rejectedKeys = Object.entries(rejectedBoards).flatMap(([ats, boards]) =>
-  Object.keys(boards).map((slug) => boardKey({ ats, slug })),
-);
-
-export function discoveryCandidates(postings: Found[], existing: Company[]): Company[] {
-  const seen = new Set([...rejectedKeys, ...existing.map(boardKey)]);
+export function discoveryCandidates(postings: Found[], registry: CompanyRegistryEntry[]): Company[] {
+  const seen = new Set(registry.map(boardKey));
   const candidates: Company[] = [];
 
   for (const { company, url } of postings) {

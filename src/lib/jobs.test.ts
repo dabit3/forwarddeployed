@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { resolveApplyUrl, type Company, type Job } from "./ats.ts";
 import { TransientError } from "./ats-request.ts";
+import * as registry from "./company-registry.ts";
 import * as roles from "./roles.ts";
 import * as snapshot from "./snapshot.ts";
 
@@ -57,6 +58,7 @@ function loadJobs() {
         resolveApplyUrl,
       };
       if (id === "./ats-request") return { TransientError };
+      if (id === "./company-registry") return registry;
       if (id === "./roles") return roles;
       if (id === "./snapshot") return snapshot;
       throw new Error(`Unexpected import: ${id}`);
