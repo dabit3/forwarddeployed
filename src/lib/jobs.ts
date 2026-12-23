@@ -6,12 +6,13 @@ import companiesData from "../../data/companies.json";
 import { fetchBoard, fetchGreenhouseDescription, resolveApplyUrl, type Company, type Job } from "./ats";
 import { TransientError } from "./ats-request";
 import { boardForPosting, HISTORY_HOURS, HOUR, recoverBoards, type Board, type Snapshot } from "./snapshot";
-import { groupRoles, roleTitleKey, type Role } from "./roles";
+import { companyAliases, groupRoles, roleTitleKey, type Role } from "./roles";
 
 export const REVALIDATE_SECONDS = HOUR / 1000;
 const CONCURRENCY = 16;
 
 export const companies = companiesData as Company[];
+const aliases = companyAliases(companies);
 
 export function getCompany(slug: string): Company | undefined {
   return companies.find((c) => c.slug === slug);
@@ -98,7 +99,7 @@ export const getPostings = cache(async () => {
   return Object.values(boards).flatMap((board) => board.jobs);
 });
 
-export const getRoles = cache(async (): Promise<Role[]> => groupRoles(await getPostings()));
+export const getRoles = cache(async (): Promise<Role[]> => groupRoles(await getPostings(), aliases));
 
 async function getDescription(company: Company, id: string) {
   if (company.ats !== "greenhouse") {
