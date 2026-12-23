@@ -800,6 +800,11 @@
     "name": "Delos Data"
   },
   {
+    "ats": "lever",
+    "slug": "hive",
+    "name": "Deploy"
+  },
+  {
     "ats": "greenhouse",
     "slug": "dept",
     "name": "DEPT"
