@@ -105,29 +105,78 @@ test("metadata keeps the generic title for a genuinely absent posting", async ()
   assert.equal(metadata.alternates, undefined);
 });
 
-test("the picker precedes Apply and uses the filtered posting's pay, description and application", async () => {
+test("the picker precedes Apply and uses the filtered posting's pay, travel, description and application", async () => {
   const grouped = roles.groupRoles([munich, india]);
   const [filtered] = roles.filterRoles(grouped, { place: "India" });
   assert.equal(grouped[0].href, "/jobs/acme/123");
   assert.equal(filtered.href, "/jobs/acme/in%2B1");
+  const html = "<p>Munich team</p><p>Travel up to <b>50%</b> is required.</p>";
   const route = loadPage(async (company, id) => {
-    if (`${company}/${id}` === munich.id) return { ...detail, siblings: [india] };
-    if (`${company}/${id}` === india.id) return { job: india, siblings: [munich], html: "<p>India team. This role is fully remote in India.</p>" };
+    if (`${company}/${id}` === munich.id) return { ...detail, html, siblings: [india] };
+    if (`${company}/${id}` === india.id) {
+      return {
+        job: india, siblings: [{ ...munich, descriptionHtml: html }],
+        html: "<p>India team. This role is fully remote in India.</p>",
+      };
+    }
     return null;
   });
   const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
   assert.match(markup, /aria-current="page">Munich, Germany/);
   assert.match(markup, /href="\/jobs\/acme\/in%2B1">Remote - India<\/a>.*€100K.*class="apply".*example.com\/munich.*Munich team/);
+  assert.match(markup, /<span>Travel<\/span><q>Travel up to 50% is required\.<\/q><\/li><\/ul><p class="apply"/);
+  assert.ok(markup.includes(html));
 
   const remoteParams = Promise.resolve({ company: "acme", id: filtered.href.split("/").pop() });
   const selected = renderToStaticMarkup(await route.page({ params: remoteParams }) as React.ReactNode);
   assert.match(selected, /aria-current="page">Remote - India.*href="\/jobs\/acme\/123".*₹5M.*example.com\/india.*India team/);
-  assert.doesNotMatch(selected, /€100K|example.com\/munich|Munich team/);
+  assert.doesNotMatch(selected, /€100K|example.com\/munich|Munich team|Travel|50%/);
   const json = JSON.parse(selected.match(/<script type="application\/ld\+json">(.+?)<\/script>/)![1]);
   assert.equal(json.jobLocationType, "TELECOMMUTE");
   assert.equal(json.applicantLocationRequirements.name, "India");
   assert.equal(json.url, SITE_URL + filtered.href);
   assert.equal(json.jobLocation, undefined);
+});
+
+test("travel quotes the requirement, not an example, and keeps the employer's qualifiers", () => {
+  const example = "<p>You might spend a week traveling to support a customer integration.</p>";
+  const terms = "approximately 15% of the time for field testing and customer integrations.";
+  assert.equal(posting.travelExpectation(example), null);
+  assert.equal(posting.travelExpectation(
+    example + "<h3>What You'll Do</h3><p>Collaborate across teams.<br/><br/>Travel expected " + terms +
+    "</p><ul><li>Willingness to travel " + terms + "</li></ul>",
+  ), "Travel expected " + terms);
+  assert.equal(posting.travelExpectation(
+    "<li>Willing to travel once every <strong>4&#45;8&nbsp;weeks</strong> to see customers (as needed)</li>",
+  ), "Willing to travel once every 4-8 weeks to see customers (as needed)");
+  assert.equal(posting.travelExpectation("<p>We offer relocation assistance. Travel up to 50% is required.</p>"),
+    "Travel up to 50% is required.");
+  for (const statement of [
+    "Ability to travel 25 – 75% required. Varies by location and team.",
+    "You must be willing to travel 2 days per month.",
+    "Travel: up to 20%",
+    "This role requires 10-20% travel.",
+    "No travel is required.",
+  ]) assert.equal(posting.travelExpectation(statement), statement);
+});
+
+test("travel stays hidden for examples, benefits, ambiguous numbers and missing or conflicting terms", () => {
+  for (const html of [
+    "", "<p>100% remote</p>", "<p>Travel may be needed.</p>",
+    "<p>For example, you will travel 25% of the time.</p>",
+    "<h3>Sample week</h3><ul><li>You will travel 25% of the time.</li></ul>",
+    "<p>For example:</p><p>Travel up to 25% is required.</p>",
+    "<blockquote>Travel: up to 25%</blockquote>",
+    "<h3>Benefits</h3><p>Travel: 100%</p>",
+    "<li>Travel: 100% of eligible expenses reimbursed.</li>",
+    "<li>Travel: up to 50% for family members</li>",
+    "<p>Travel insurance. 100% of premiums paid.</p>",
+    "<p>Willing to travel</p><p>25% bonus</p>",
+    "<p>Travel: 25% preferred, not required.</p>",
+    "<p>Travel up to 50% is required. This is optional for remote roles.</p>",
+    "<p>Travel: 10%</p><p>Travel: 50%</p>",
+    "<p>Travel: 10%. Travel: 50%.</p>",
+  ]) assert.equal(posting.travelExpectation(html), null, html);
 });
 
 test("remote options stay visible before the overflow disclosure in large groups", async () => {
