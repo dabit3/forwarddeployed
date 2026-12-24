@@ -55,7 +55,8 @@ export function travelExpectation(html: string): string | null {
     const mentionsTravel = /\btravel\b/i.test(text);
     const travelLabel = /^travel(?: requirements?)?:?$/i.test(text);
     const mixed = mentionsTravel && /[.!?;] |\btravel\b.*\btravel\b/i.test(text);
-    const travelBenefit = !mixed && /\btravel (?:insurance|expenses?|allowances?|reimbursement|discounts?)\b/i.test(text);
+    const travelBenefit = /^travel (?:insurance|expenses?|allowances?|reimbursement|discounts?)(?: (?:is |are )?(?:100% |fully )?(?:covered|included|reimbursed))?[.!]?$/i.test(text);
+    if (mentionsTravel && benefit.test(text) && /\b(?:must|required|expected|on the road)\b/i.test(text)) return null;
     if (exclusion) {
       if (heading && heading <= exclusion.level) {
         if (roleLabel.test(text)) exclusion = undefined;

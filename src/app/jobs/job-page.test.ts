@@ -298,6 +298,8 @@ test("a second travel limit vetoes the quote even when it isn't phrased as a req
     "Travel: 25%. Remote work is preferred.",
     "We provide health insurance. Travel: 25%",
     "Travel insurance is covered; travel is required up to 25%.",
+    "You must spend 25% of your time on the road with travel expenses covered.",
+    "Travel expenses are covered, but 25% of your time on the road is required.",
     "Remote work is preferred, but travel is required up to 25%.",
   ]) {
     const paragraph = "<p>" + mixed + "</p>";
