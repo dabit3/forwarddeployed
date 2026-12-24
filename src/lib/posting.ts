@@ -43,20 +43,26 @@ function travelTerms(statement: string) {
 
 /** Quote a complete requirement from this posting, never just a number near "travel". */
 export function travelExpectation(html: string): string | null {
-  const roleLabel = /^(?:(?:minimum |required |basic |key )?(?:requirements|qualifications|responsibilities)|required|about the role|what we (?:look for|value|require)|what we['’]re looking for|what you(?:['’]ll)? (?:do|bring|need)):?$/i;
+  const roleLabel = /^(?:(?:minimum |required |basic |key )?(?:requirements|qualifications|responsibilities)|required|about the role|work arrangements?|what we (?:look for|value|require)|what we['’]re looking for|what you(?:['’]ll)? (?:do|bring|need)):?$/i;
   const example = /\b(?:examples?|sample|illustrative|hypothetical|(?:day|week) in the life|(?:another|other|previous) roles?)\b|\be\.g\.[,:]?$/i;
   const optional = /\b(?:preferred|optional|nice[ -]to[ -]haves?)\b/i;
   const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?|what we offer)\b/i;
-  let excludedLevel = 0;
+  let exclusion: { level: number; ambiguous: boolean } | undefined;
   let match: { statement: string; terms: string } | undefined;
   for (const { text, heading } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
-    // Sanitizing flattens h1–h3 and h4–h6, so heading rank alone can't end an example.
-    if (/^travel(?: requirements?)?:?$/i.test(text)) continue;
-    if (excludedLevel) {
-      if (heading <= excludedLevel && roleLabel.test(text)) excludedLevel = 0;
+    const mentionsTravel = /\btravel\b/i.test(text);
+    const travelLabel = /^travel(?: requirements?)?:?$/i.test(text);
+    if (exclusion) {
+      // Sanitization flattens headings. An unknown peer might be a new role section
+      // or still part of an example: don't quote it or ignore a possible conflict.
+      if (heading && heading <= exclusion.level) {
+        if (roleLabel.test(text)) exclusion = undefined;
+        else exclusion.ambiguous = true;
+      }
+      if (exclusion?.ambiguous && mentionsTravel && !travelLabel) return null;
       continue;
     }
-    const mentionsTravel = /\btravel\b/i.test(text);
+    if (travelLabel) continue;
     const illustrative = example.test(text);
     const marker = optional.exec(text) ?? benefit.exec(text);
     if (illustrative || marker || /\be\.g\./i.test(text)) {
@@ -64,7 +70,7 @@ export function travelExpectation(html: string): string | null {
       const label = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
         (marker.index === 0 || text.endsWith(marker[0]) || /\bincludes?$/i.test(text))));
       if (heading || label || text.endsWith(":") || (illustrative && !mentionsTravel)) {
-        excludedLevel = heading || 4;
+        exclusion = { level: heading || 4, ambiguous: false };
       } else if (mentionsTravel) {
         // Only ignore an isolated example or travel benefit, not a mixed paragraph with another limit.
         const travelBenefit = /^travel (?:insurance|expenses?|allowances?|reimbursement|discounts?)\b/i.test(text);

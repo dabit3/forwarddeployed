@@ -197,15 +197,33 @@ test("travel ignores illustrative and optional lists until a clear role section"
     "<p>Our benefits include</p>",
     "<h3>What we offer</h3>",
     "<h3>Sample week</h3><h4>Monday</h4>",
-    "<h3>Sample week</h3><h3>Monday</h3>",
-    "<h4>Example projects</h4><h4>Customer visit</h4>",
-    "<h3>Benefits</h3><h3>Getting around</h3>",
+    "<h3>Example projects</h3><p>Key responsibilities</p>",
+    "<h3>Example projects</h3><h4>Required qualifications</h4>",
     "<h3>Benefits</h3><h4>Travel</h4>",
   ]) {
     assert.equal(posting.travelExpectation(intro + list), null, intro);
     assert.equal(posting.travelExpectation(intro + list + "<h3>What You Bring</h3><li>Travel: 10%</li>"),
       "Travel: 10%", intro);
   }
+});
+
+test("a possible second limit after an ambiguous heading rules out quoting either one", () => {
+  const role = "<h3>Requirements</h3><p>Travel: 10%</p>";
+  for (const headings of [
+    "<h3>Sample week</h3><h3>Monday</h3>",
+    "<h4>Example projects</h4><h4>Customer visit</h4>",
+    "<h3>Benefits</h3><h3>Getting around</h3>",
+    "<h3>Benefits</h3><h3>Other details</h3>",
+  ]) {
+    const ambiguous = headings + "<li>Willing to travel up to 20% of the time.</li>";
+    assert.equal(posting.travelExpectation(ambiguous), null, headings);
+    assert.equal(posting.travelExpectation(role + ambiguous), null, headings);
+    assert.equal(posting.travelExpectation(ambiguous + role), null, headings);
+  }
+  const arrangement = "<h3>Benefits</h3><p>Paid time off</p><h3>Work arrangement</h3><p>Travel: 50%</p>";
+  assert.equal(posting.travelExpectation(arrangement), "Travel: 50%");
+  assert.equal(posting.travelExpectation(role + arrangement), null);
+  assert.equal(posting.travelExpectation(arrangement + role), null);
 });
 
 test("ordinary role prose and standalone preferences do not start excluded sections", () => {
