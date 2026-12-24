@@ -57,16 +57,20 @@ export function travelExpectation(html: string): string | null {
     const mentionsTravel = /\btravel\b/i.test(text);
     const illustrative = example.test(text);
     const marker = optional.exec(text) ?? benefit.exec(text);
-    if (illustrative || marker) {
+    if (illustrative || marker || /\be\.g\./i.test(text)) {
       // ATS descriptions also use plain paragraphs for section labels and list introductions.
       const label = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
         (marker.index === 0 || text.endsWith(marker[0]) || /\bincludes?$/i.test(text))));
       if (heading || label || text.endsWith(":") || (illustrative && !mentionsTravel)) {
         excludedLevel = heading || 4;
+      } else if (mentionsTravel) {
+        // Only ignore an isolated example or travel benefit, not a mixed paragraph with another limit.
+        const travelBenefit = /^travel (?:insurance|expenses?|allowances?|reimbursement|discounts?)\b/i.test(text);
+        if ((!illustrative && !travelBenefit) || /[.!?;] |\btravel\b.*\btravel\b/i.test(text)) return null;
       }
       continue;
     }
-    if (!mentionsTravel || /\be\.g\./i.test(text)) continue;
+    if (!mentionsTravel) continue;
 
     // An unrecognized travel statement may set a different limit, even in a location line.
     const statement = text.split(/(?<=\.) (?!Varies by )/i).at(-1)!;

@@ -224,6 +224,17 @@ test("a second travel limit vetoes the quote even when it isn't phrased as a req
     "Willing to travel up to 20% of the time.");
   assert.equal(posting.travelExpectation("<h3>Benefits</h3><p>Travel: 100%</p><h3>Required qualifications</h3>" + requirement),
     "Willing to travel up to 20% of the time.");
+  for (const mixed of [
+    "Remote work is optional. Travel up to 25% is required.",
+    "Travel: 25%. Remote work is preferred.",
+    "We provide health insurance. Travel: 25%",
+    "Travel insurance is covered; travel is required up to 25%.",
+    "Remote work is preferred, but travel is required up to 25%.",
+  ]) {
+    const paragraph = "<p>" + mixed + "</p>";
+    assert.equal(posting.travelExpectation(paragraph + requirement), null, mixed);
+    assert.equal(posting.travelExpectation(requirement + paragraph), null, mixed);
+  }
 });
 
 test("remote options stay visible before the overflow disclosure in large groups", async () => {
