@@ -119,15 +119,18 @@ async function getDescription(company: Company, id: string) {
 }
 
 function clean(html: string): string {
+  // Keep the employer's section hierarchy for travel extraction, not any supplied attributes.
+  const heading = (tag: string) => ({
+    tagName: Number(tag[1]) <= 3 ? "h3" : "h4",
+    attribs: { "data-source-level": tag[1] },
+  });
   return sanitizeHtml(html, {
     allowedTags: ["p", "br", "ul", "ol", "li", "strong", "b", "em", "i", "a", "h3", "h4", "blockquote"],
-    allowedAttributes: { a: ["href"] },
+    allowedAttributes: { a: ["href"], h3: ["data-source-level"], h4: ["data-source-level"] },
     allowedSchemes: ["http", "https", "mailto"],
     transformTags: {
-      h1: "h3",
-      h2: "h3",
-      h5: "h4",
-      h6: "h4",
+      h1: heading, h2: heading, h3: heading,
+      h4: heading, h5: heading, h6: heading,
       div: "p",
       a: sanitizeHtml.simpleTransform("a", { target: "_blank", rel: "noopener noreferrer" }),
     },

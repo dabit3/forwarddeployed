@@ -12,7 +12,8 @@ function* descriptionBlocks(html: string) {
     if (!block) continue;
     const text = decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
     const emphasized = /^(?:\s|<br\b[^>]*>)*<(?:strong|b)>/i.test(block);
-    if (text) yield { text, heading: Number(/^<h([34])\b/i.exec(block)?.[1] ?? 0), emphasized };
+    const level = /^<h([34])\b(?: data-source-level="([1-6])")?/i.exec(block);
+    if (text) yield { text, heading: Number(level?.[2] ?? level?.[1] ?? 0), emphasized };
   }
 }
 
@@ -73,7 +74,7 @@ export function travelExpectation(html: string): string | null {
       const label = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
         (marker.index === 0 || text.endsWith(marker[0]) || /\bincludes?$/i.test(text))));
       if (heading || label || text.endsWith(":") || (illustrative && !mentionsTravel)) {
-        exclusion = { level: heading || 4, illustrative, ambiguous: false };
+        exclusion = { level: heading || 6, illustrative, ambiguous: false };
       } else if (mentionsTravel) {
         // Only ignore an isolated example or travel benefit, not a mixed paragraph with another limit.
         const travelBenefit = /^travel (?:insurance|expenses?|allowances?|reimbursement|discounts?)\b/i.test(text);
