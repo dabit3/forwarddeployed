@@ -11,7 +11,7 @@ function* descriptionBlocks(html: string) {
   for (const block of html.split(/(<h[34]\b[^>]*>.*?<\/h[34]>)|<\/?(?:p|li|blockquote)\b[^>]*>/is)) {
     if (!block) continue;
     const text = decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
-    if (text) yield { text, heading: /^<h[34]\b/i.test(block) };
+    if (text) yield { text, heading: Number(/^<h([34])\b/i.exec(block)?.[1] ?? 0) };
   }
 }
 
@@ -43,20 +43,30 @@ function travelTerms(statement: string) {
 
 /** Quote a complete requirement from this posting, never just a number near "travel". */
 export function travelExpectation(html: string): string | null {
-  const roleSection = /^(?:(?:minimum |required )?(?:requirements|qualifications)|required|responsibilities|about the role|what we (?:look for|value)|what you['’]ll do):?$/i;
-  const example = /\b(?:examples?|sample|illustrative|hypothetical|(?:day|week) in the life|(?:another|other|previous) roles?)\b|^e\.g\./i;
-  const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?)\b/i;
-  let excluded = false;
+  const roleLabel = /^(?:(?:minimum |required )?(?:requirements|qualifications)|required|responsibilities|about the role|what we (?:look for|value)|what you(?:['’]ll)? (?:do|bring)):?$/i;
+  const example = /\b(?:examples?|sample|illustrative|hypothetical|(?:day|week) in the life|(?:another|other|previous) roles?)\b|\be\.g\.[,:]?$/i;
+  const optional = /\b(?:preferred|optional|nice[ -]to[ -]haves?)\b/i;
+  const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?|what we offer)\b/i;
+  let excludedLevel = 0;
   let match: { statement: string; terms: string } | undefined;
   for (const { text, heading } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
-    // A subheading such as "Travel" inside Benefits doesn't start a new role section.
-    if (roleSection.test(text)) excluded = false;
+    // A peer heading ends a section, but "Travel" alone doesn't establish a new context.
+    if (/^travel(?: requirements?)?:?$/i.test(text)) continue;
+    if ((heading && heading <= excludedLevel) || (!heading && roleLabel.test(text))) excludedLevel = 0;
+    if (excludedLevel) continue;
     const mentionsTravel = /\btravel\b/i.test(text);
-    if (example.test(text) || benefit.test(text) || /^(?:preferred|nice to have)\b/i.test(text)) {
-      if (heading || !mentionsTravel || text.endsWith(":") || !/[.!?\d]/.test(text)) excluded = true;
+    const illustrative = example.test(text);
+    const marker = optional.exec(text) ?? benefit.exec(text);
+    if (illustrative || marker) {
+      // ATS descriptions also use plain paragraphs for section labels and list introductions.
+      const label = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
+        (marker.index === 0 || text.endsWith(marker[0]) || /\bincludes?$/i.test(text))));
+      if (heading || label || text.endsWith(":") || (illustrative && !mentionsTravel)) {
+        excludedLevel = heading || 4;
+      }
       continue;
     }
-    if (excluded || !mentionsTravel || /^travel(?: requirements?)?:?$|\be\.g\./i.test(text)) continue;
+    if (!mentionsTravel || /\be\.g\./i.test(text)) continue;
 
     // An unrecognized travel statement may set a different limit, even in a location line.
     const statement = text.split(/(?<=\.) (?!Varies by )/i).at(-1)!;

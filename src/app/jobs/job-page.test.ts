@@ -185,6 +185,36 @@ test("travel stays hidden for examples, benefits, ambiguous numbers and missing 
   ]) assert.equal(posting.travelExpectation(html), null, html);
 });
 
+test("travel ignores illustrative and optional lists but resumes at a peer heading", () => {
+  const list = "<ul><li>Willing to travel up to 20% of the time.</li></ul>";
+  for (const intro of [
+    "<p>Projects might involve the following, e.g.:</p>",
+    "<p>Other skills that are nice to have:</p>",
+    "<h3>Nice-to-haves</h3>",
+    "<p>Optional qualifications</p>",
+    "<p>Here is a sample week.</p>",
+    "<p>Travel benefits</p>",
+    "<p>Our benefits include</p>",
+    "<h3>What we offer</h3>",
+    "<h3>Sample week</h3><h4>Monday</h4>",
+    "<h3>Benefits</h3><h4>Travel</h4>",
+  ]) {
+    assert.equal(posting.travelExpectation(intro + list), null, intro);
+    assert.equal(posting.travelExpectation(intro + list + "<h3>What You Bring</h3><li>Travel: 10%</li>"),
+      "Travel: 10%", intro);
+  }
+});
+
+test("ordinary role prose and standalone preferences do not start excluded sections", () => {
+  for (const prose of [
+    "<p>We build tools for the insurance industry.</p>",
+    "<p>Our main customers work in insurance.</p>",
+    "<li>Work with insurance clients</li>",
+    "<li>[Preferred] Experience with data tools (e.g. Spark)</li>",
+  ]) assert.equal(posting.travelExpectation("<h3>About the Role</h3>" + prose + "<li>Travel up to 50% is required.</li>"),
+    "Travel up to 50% is required.", prose);
+});
+
 test("a second travel limit vetoes the quote even when it isn't phrased as a requirement", () => {
   const location = "<p><strong>Location: </strong>Singapore (Remote with up to 25% travel)</p>";
   const requirement = "<li>Willing to travel up to 20% of the time.</li>";
