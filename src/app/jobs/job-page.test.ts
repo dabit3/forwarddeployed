@@ -185,7 +185,7 @@ test("travel stays hidden for examples, benefits, ambiguous numbers and missing 
   ]) assert.equal(posting.travelExpectation(html), null, html);
 });
 
-test("travel ignores illustrative and optional lists but resumes at a peer heading", () => {
+test("travel ignores illustrative and optional lists until a clear role section", () => {
   const list = "<ul><li>Willing to travel up to 20% of the time.</li></ul>";
   for (const intro of [
     "<p>Projects might involve the following, e.g.:</p>",
@@ -197,6 +197,9 @@ test("travel ignores illustrative and optional lists but resumes at a peer headi
     "<p>Our benefits include</p>",
     "<h3>What we offer</h3>",
     "<h3>Sample week</h3><h4>Monday</h4>",
+    "<h3>Sample week</h3><h3>Monday</h3>",
+    "<h4>Example projects</h4><h4>Customer visit</h4>",
+    "<h3>Benefits</h3><h3>Getting around</h3>",
     "<h3>Benefits</h3><h4>Travel</h4>",
   ]) {
     assert.equal(posting.travelExpectation(intro + list), null, intro);

@@ -43,17 +43,19 @@ function travelTerms(statement: string) {
 
 /** Quote a complete requirement from this posting, never just a number near "travel". */
 export function travelExpectation(html: string): string | null {
-  const roleLabel = /^(?:(?:minimum |required )?(?:requirements|qualifications)|required|responsibilities|about the role|what we (?:look for|value)|what you(?:['’]ll)? (?:do|bring)):?$/i;
+  const roleLabel = /^(?:(?:minimum |required |basic |key )?(?:requirements|qualifications|responsibilities)|required|about the role|what we (?:look for|value|require)|what we['’]re looking for|what you(?:['’]ll)? (?:do|bring|need)):?$/i;
   const example = /\b(?:examples?|sample|illustrative|hypothetical|(?:day|week) in the life|(?:another|other|previous) roles?)\b|\be\.g\.[,:]?$/i;
   const optional = /\b(?:preferred|optional|nice[ -]to[ -]haves?)\b/i;
   const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?|what we offer)\b/i;
   let excludedLevel = 0;
   let match: { statement: string; terms: string } | undefined;
   for (const { text, heading } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
-    // A peer heading ends a section, but "Travel" alone doesn't establish a new context.
+    // Sanitizing flattens h1–h3 and h4–h6, so heading rank alone can't end an example.
     if (/^travel(?: requirements?)?:?$/i.test(text)) continue;
-    if ((heading && heading <= excludedLevel) || (!heading && roleLabel.test(text))) excludedLevel = 0;
-    if (excludedLevel) continue;
+    if (excludedLevel) {
+      if (heading <= excludedLevel && roleLabel.test(text)) excludedLevel = 0;
+      continue;
+    }
     const mentionsTravel = /\btravel\b/i.test(text);
     const illustrative = example.test(text);
     const marker = optional.exec(text) ?? benefit.exec(text);
