@@ -165,14 +165,20 @@ test("travel stays hidden for examples, benefits, ambiguous numbers and missing 
     "", "<p>100% remote</p>", "<p>Travel may be needed.</p>",
     "<p>For example, you will travel 25% of the time.</p>",
     "<h3>Sample week</h3><ul><li>You will travel 25% of the time.</li></ul>",
+    "<h3>A week in the life</h3><li>You will travel 2 days per week.</li>",
     "<p>For example:</p><p>Travel up to 25% is required.</p>",
+    "<p>Here is an example.</p><p>Travel up to 25% is required.</p>",
+    "<p>e.g.</p><p>Travel up to 25% is required.</p>",
     "<blockquote>Travel: up to 25%</blockquote>",
     "<h3>Benefits</h3><p>Travel: 100%</p>",
+    "<h3>Benefits</h3><h4>Travel</h4><p>Travel: 100%</p>",
+    "<h3>Rewards and allowances</h3><p>Travel: 100%</p>",
     "<li>Travel: 100% of eligible expenses reimbursed.</li>",
     "<li>Travel: up to 50% for family members</li>",
     "<p>Travel insurance. 100% of premiums paid.</p>",
     "<p>Willing to travel</p><p>25% bonus</p>",
     "<p>Travel: 25% preferred, not required.</p>",
+    "<p>In another role. Travel expected up to 20%.</p>",
     "<p>Travel up to 50% is required. This is optional for remote roles.</p>",
     "<p>Travel: 10%</p><p>Travel: 50%</p>",
     "<p>Travel: 10%. Travel: 50%.</p>",
@@ -185,6 +191,8 @@ test("a second travel limit vetoes the quote even when it isn't phrased as a req
   assert.equal(posting.travelExpectation(location + requirement), null);
   assert.equal(posting.travelExpectation(requirement + location), null);
   assert.equal(posting.travelExpectation(requirement + "<p>Travel insurance is 100% covered.</p>"),
+    "Willing to travel up to 20% of the time.");
+  assert.equal(posting.travelExpectation("<h3>Benefits</h3><p>Travel: 100%</p><h3>Required qualifications</h3>" + requirement),
     "Willing to travel up to 20% of the time.");
 });
 

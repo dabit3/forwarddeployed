@@ -43,14 +43,20 @@ function travelTerms(statement: string) {
 
 /** Quote a complete requirement from this posting, never just a number near "travel". */
 export function travelExpectation(html: string): string | null {
+  const roleSection = /^(?:(?:minimum |required )?(?:requirements|qualifications)|required|responsibilities|about the role|what we (?:look for|value)|what you['’]ll do):?$/i;
+  const example = /\b(?:examples?|sample|illustrative|hypothetical|(?:day|week) in the life|(?:another|other|previous) roles?)\b|^e\.g\./i;
+  const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?)\b/i;
   let excluded = false;
   let match: { statement: string; terms: string } | undefined;
-  for (const { text, heading } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, ""))) {
-    const unrelated = /\b(?:examples?|sample|illustrative|hypothetical|day in the life|benefits?|perks?|reimbursement|expenses?|insurance|discounts?|nice to have)\b|\be\.g\.|^preferred\b/i.test(text);
-    const label = /^(?:requirements|qualifications|required|responsibilities|what we look for|what you['’]ll do):?$/i.test(text);
-    if (heading || label) excluded = unrelated;
-    if (unrelated && (text.endsWith(":") || !/[.!?]/.test(text))) excluded = true;
-    if (excluded || unrelated || !/\btravel\b/i.test(text) || /^travel(?: requirements?)?:?$/i.test(text)) continue;
+  for (const { text, heading } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
+    // A subheading such as "Travel" inside Benefits doesn't start a new role section.
+    if (roleSection.test(text)) excluded = false;
+    const mentionsTravel = /\btravel\b/i.test(text);
+    if (example.test(text) || benefit.test(text) || /^(?:preferred|nice to have)\b/i.test(text)) {
+      if (heading || !mentionsTravel || text.endsWith(":") || !/[.!?\d]/.test(text)) excluded = true;
+      continue;
+    }
+    if (excluded || !mentionsTravel || /^travel(?: requirements?)?:?$|\be\.g\./i.test(text)) continue;
 
     // An unrecognized travel statement may set a different limit, even in a location line.
     const statement = text.split(/(?<=\.) (?!Varies by )/i).at(-1)!;
