@@ -179,6 +179,15 @@ test("travel stays hidden for examples, benefits, ambiguous numbers and missing 
   ]) assert.equal(posting.travelExpectation(html), null, html);
 });
 
+test("a second travel limit vetoes the quote even when it isn't phrased as a requirement", () => {
+  const location = "<p><strong>Location: </strong>Singapore (Remote with up to 25% travel)</p>";
+  const requirement = "<li>Willing to travel up to 20% of the time.</li>";
+  assert.equal(posting.travelExpectation(location + requirement), null);
+  assert.equal(posting.travelExpectation(requirement + location), null);
+  assert.equal(posting.travelExpectation(requirement + "<p>Travel insurance is 100% covered.</p>"),
+    "Willing to travel up to 20% of the time.");
+});
+
 test("remote options stay visible before the overflow disclosure in large groups", async () => {
   const siblings = ["Berlin", "Boston", "London", "Sydney"].map((location) => ({
     ...munich, location, id: `acme/${location}`,

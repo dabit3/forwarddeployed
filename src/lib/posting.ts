@@ -50,14 +50,13 @@ export function travelExpectation(html: string): string | null {
     const label = /^(?:requirements|qualifications|required|responsibilities|what we look for|what you['’]ll do):?$/i.test(text);
     if (heading || label) excluded = unrelated;
     if (unrelated && (text.endsWith(":") || !/[.!?]/.test(text))) excluded = true;
-    if (heading || excluded || unrelated || !/\btravel\b/i.test(text)) continue;
+    if (excluded || unrelated || !/\btravel\b/i.test(text) || /^travel(?: requirements?)?:?$/i.test(text)) continue;
 
-    // Keep trailing qualifications with the quote rather than truncating them.
+    // An unrecognized travel statement may set a different limit, even in a location line.
     const statement = text.split(/(?<=\.) (?!Varies by )/i).at(-1)!;
-    if (statement.length > 110 || /\btravel\b/i.test(text.slice(0, -statement.length))) continue;
+    if (heading || statement.length > 110 || /\btravel\b/i.test(text.slice(0, -statement.length))) return null;
     const terms = travelTerms(statement);
-    if (!terms) continue;
-    if (match && terms !== match.terms) return null;
+    if (!terms || (match && terms !== match.terms)) return null;
     match ??= { statement, terms };
   }
   return match?.statement ?? null;
