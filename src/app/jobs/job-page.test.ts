@@ -226,6 +226,25 @@ test("a possible second limit after an ambiguous heading rules out quoting eithe
   assert.equal(posting.travelExpectation(arrangement + role), null);
 });
 
+test("paragraph labels cannot hide a conflicting limit or promote a sample", () => {
+  const role = "<h3>Requirements</h3><p>Travel: 20%</p>";
+  for (const label of [
+    "<h3>Preferred Qualifications</h3><p><strong>Required Qualifications</strong></p>",
+    "<p>Preferred Qualifications</p><p>Required Qualifications:</p>",
+    "<p>Optional skills</p><p><b>Requirements</b><br/></p>",
+    "<p><b>Benefits</b></p><p><b>Work arrangement</b>:</p>",
+    "<h3>Example projects</h3><p><strong>Key responsibilities</strong></p>",
+  ]) {
+    const other = label + "<p>Travel: 50%</p>";
+    assert.equal(posting.travelExpectation(other), null, label);
+    assert.equal(posting.travelExpectation(role + other), null, label);
+    assert.equal(posting.travelExpectation(other + role), null, label);
+    assert.equal(posting.travelExpectation(label + "<p>Experience with SQL.</p>" + role), "Travel: 20%", label);
+  }
+  const mixed = "<h3>Benefits</h3><p><strong>Requirements:</strong><br/>Travel: 50%</p>";
+  assert.equal(posting.travelExpectation(role + mixed), null);
+});
+
 test("ordinary role prose and standalone preferences do not start excluded sections", () => {
   for (const prose of [
     "<p>We build tools for the insurance industry.</p>",

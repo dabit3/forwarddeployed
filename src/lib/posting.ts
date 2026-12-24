@@ -11,7 +11,8 @@ function* descriptionBlocks(html: string) {
   for (const block of html.split(/(<h[34]\b[^>]*>.*?<\/h[34]>)|<\/?(?:p|li|blockquote)\b[^>]*>/is)) {
     if (!block) continue;
     const text = decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
-    if (text) yield { text, heading: Number(/^<h([34])\b/i.exec(block)?.[1] ?? 0) };
+    const emphasized = /^(?:\s|<br\b[^>]*>)*<(?:strong|b)>/i.test(block);
+    if (text) yield { text, heading: Number(/^<h([34])\b/i.exec(block)?.[1] ?? 0), emphasized };
   }
 }
 
@@ -47,17 +48,19 @@ export function travelExpectation(html: string): string | null {
   const example = /\b(?:examples?|sample|illustrative|hypothetical|(?:day|week) in the life|(?:another|other|previous) roles?)\b|\be\.g\.[,:]?$/i;
   const optional = /\b(?:preferred|optional|nice[ -]to[ -]haves?)\b/i;
   const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?|what we offer)\b/i;
-  let exclusion: { level: number; ambiguous: boolean } | undefined;
+  let exclusion: { level: number; illustrative: boolean; ambiguous: boolean } | undefined;
   let match: { statement: string; terms: string } | undefined;
-  for (const { text, heading } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
+  for (const { text, heading, emphasized } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
     const mentionsTravel = /\btravel\b/i.test(text);
     const travelLabel = /^travel(?: requirements?)?:?$/i.test(text);
     if (exclusion) {
-      // Sanitization flattens headings. An unknown peer might be a new role section
-      // or still part of an example: don't quote it or ignore a possible conflict.
       if (heading && heading <= exclusion.level) {
         if (roleLabel.test(text)) exclusion = undefined;
         else exclusion.ambiguous = true;
+      } else if (!heading && (emphasized || (!exclusion.illustrative && roleLabel.test(text)))) {
+        // A paragraph label has no reliable rank. Check for conflicting travel
+        // without promoting a possible sample to a requirement.
+        exclusion.ambiguous = true;
       }
       if (exclusion?.ambiguous && mentionsTravel && !travelLabel) return null;
       continue;
@@ -70,7 +73,7 @@ export function travelExpectation(html: string): string | null {
       const label = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
         (marker.index === 0 || text.endsWith(marker[0]) || /\bincludes?$/i.test(text))));
       if (heading || label || text.endsWith(":") || (illustrative && !mentionsTravel)) {
-        exclusion = { level: heading || 4, ambiguous: false };
+        exclusion = { level: heading || 4, illustrative, ambiguous: false };
       } else if (mentionsTravel) {
         // Only ignore an isolated example or travel benefit, not a mixed paragraph with another limit.
         const travelBenefit = /^travel (?:insurance|expenses?|allowances?|reimbursement|discounts?)\b/i.test(text);
