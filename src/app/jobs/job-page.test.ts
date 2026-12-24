@@ -243,8 +243,16 @@ test("paragraph labels cannot hide a conflicting limit or promote a sample", () 
     assert.equal(posting.travelExpectation(other + role), null, label);
     assert.equal(posting.travelExpectation(label + "<p>Experience with SQL.</p>" + role), "Travel: 20%", label);
   }
-  const mixed = "<h3>Benefits</h3><p><strong>Requirements:</strong><br/>Travel: 50%</p>";
-  assert.equal(posting.travelExpectation(role + mixed), null);
+  for (const inline of [
+    "<strong>Requirements:</strong><br/>Travel: 50%",
+    "<strong>Travel requirements:</strong> up to 50%",
+    "<b>Travel</b>: 50%",
+    "Travel requirement: 50%",
+  ]) {
+    const mixed = "<h3>Benefits</h3><p>" + inline + "</p>";
+    assert.equal(posting.travelExpectation(role + mixed), null, inline);
+    assert.equal(posting.travelExpectation(mixed + role), null, inline);
+  }
 });
 
 test("bold benefit bullets are not new role sections", () => {

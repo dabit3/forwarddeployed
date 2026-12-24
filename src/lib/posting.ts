@@ -7,17 +7,13 @@ export function workplaceLabel(job: Job) {
   return job.workplace ?? (job.remote ? "Remote available" : null);
 }
 
-function blockText(block: string) {
-  return decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
-}
-
 function* descriptionBlocks(html: string) {
   for (const block of html.split(/(<h[34]\b[^>]*>.*?<\/h[34]>)|<\/?(?:p|li|blockquote)\b[^>]*>/is)) {
     if (!block) continue;
-    const text = blockText(block);
-    const bold = /^(?:\s|<br\b[^>]*>)*<(?:strong|b)>(.*?)<\/(?:strong|b)>/is.exec(block)?.[1];
+    const text = decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+    const bold = /^(?:\s|<br\b[^>]*>)*<(?:strong|b)>/i.test(block);
     const level = /^<h([34])\b(?: data-source-level="([1-6])")?/i.exec(block);
-    if (text) yield { text, heading: Number(level?.[2] ?? level?.[1] ?? 0), label: bold && blockText(bold) };
+    if (text) yield { text, heading: Number(level?.[2] ?? level?.[1] ?? 0), bold };
   }
 }
 
@@ -55,7 +51,7 @@ export function travelExpectation(html: string): string | null {
   const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?|what we offer)\b/i;
   let exclusion: { level: number; illustrative: boolean; ambiguous: boolean } | undefined;
   let match: { statement: string; terms: string } | undefined;
-  for (const { text, heading, label } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
+  for (const { text, heading, bold } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
     const mentionsTravel = /\btravel\b/i.test(text);
     const travelLabel = /^travel(?: requirements?)?:?$/i.test(text);
     const mixed = mentionsTravel && /[.!?;] |\btravel\b.*\btravel\b/i.test(text);
@@ -64,13 +60,10 @@ export function travelExpectation(html: string): string | null {
       if (heading && heading <= exclusion.level) {
         if (roleLabel.test(text)) exclusion = undefined;
         else exclusion.ambiguous = true;
-      } else if (!heading) {
-        // An unranked label may signal a conflict. Inline emphasis and benefit
-        // names like "Travel insurance" aren't section boundaries.
-        const standalone = label && (text === label || text === label + ":") && !benefit.test(label);
-        if (standalone || (label && roleLabel.test(label)) || (!exclusion.illustrative && roleLabel.test(text))) {
-          exclusion.ambiguous = true;
-        }
+      } else if (!heading && ((bold && !benefit.test(text)) || /^travel requirements?\b/i.test(text) ||
+        (!exclusion.illustrative && roleLabel.test(text)))) {
+        // Inline labels may signal a conflict, but can't establish a new role section.
+        exclusion.ambiguous = true;
       }
       if (exclusion?.ambiguous && mentionsTravel && !travelLabel && !travelBenefit) return null;
       continue;
