@@ -7,13 +7,17 @@ export function workplaceLabel(job: Job) {
   return job.workplace ?? (job.remote ? "Remote available" : null);
 }
 
+function blockText(block: string) {
+  return decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+}
+
 function* descriptionBlocks(html: string) {
   for (const block of html.split(/(<h[34]\b[^>]*>.*?<\/h[34]>)|<\/?(?:p|li|blockquote)\b[^>]*>/is)) {
     if (!block) continue;
-    const text = decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
-    const emphasized = /^(?:\s|<br\b[^>]*>)*<(?:strong|b)>/i.test(block);
+    const text = blockText(block);
+    const bold = /^(?:\s|<br\b[^>]*>)*<(?:strong|b)>(.*?)<\/(?:strong|b)>/is.exec(block)?.[1];
     const level = /^<h([34])\b(?: data-source-level="([1-6])")?/i.exec(block);
-    if (text) yield { text, heading: Number(level?.[2] ?? level?.[1] ?? 0), emphasized };
+    if (text) yield { text, heading: Number(level?.[2] ?? level?.[1] ?? 0), label: bold && blockText(bold) };
   }
 }
 
@@ -51,19 +55,24 @@ export function travelExpectation(html: string): string | null {
   const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?|what we offer)\b/i;
   let exclusion: { level: number; illustrative: boolean; ambiguous: boolean } | undefined;
   let match: { statement: string; terms: string } | undefined;
-  for (const { text, heading, emphasized } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
+  for (const { text, heading, label } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
     const mentionsTravel = /\btravel\b/i.test(text);
     const travelLabel = /^travel(?: requirements?)?:?$/i.test(text);
+    const mixed = mentionsTravel && /[.!?;] |\btravel\b.*\btravel\b/i.test(text);
+    const travelBenefit = !mixed && /\btravel (?:insurance|expenses?|allowances?|reimbursement|discounts?)\b/i.test(text);
     if (exclusion) {
       if (heading && heading <= exclusion.level) {
         if (roleLabel.test(text)) exclusion = undefined;
         else exclusion.ambiguous = true;
-      } else if (!heading && (emphasized || (!exclusion.illustrative && roleLabel.test(text)))) {
-        // A paragraph label has no reliable rank. Check for conflicting travel
-        // without promoting a possible sample to a requirement.
-        exclusion.ambiguous = true;
+      } else if (!heading) {
+        // An unranked label may signal a conflict. Inline emphasis and benefit
+        // names like "Travel insurance" aren't section boundaries.
+        const standalone = label && (text === label || text === label + ":") && !benefit.test(label);
+        if (standalone || (label && roleLabel.test(label)) || (!exclusion.illustrative && roleLabel.test(text))) {
+          exclusion.ambiguous = true;
+        }
       }
-      if (exclusion?.ambiguous && mentionsTravel && !travelLabel) return null;
+      if (exclusion?.ambiguous && mentionsTravel && !travelLabel && !travelBenefit) return null;
       continue;
     }
     if (travelLabel) continue;
@@ -71,14 +80,13 @@ export function travelExpectation(html: string): string | null {
     const marker = optional.exec(text) ?? benefit.exec(text);
     if (illustrative || marker || (mentionsTravel && /\be\.g\./i.test(text))) {
       // ATS descriptions also use plain paragraphs for section labels and list introductions.
-      const label = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
+      const sectionLabel = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
         (marker.index === 0 || text.endsWith(marker[0]) || /\bincludes?$/i.test(text))));
-      if (heading || label || text.endsWith(":") || (illustrative && !mentionsTravel)) {
+      if (heading || sectionLabel || text.endsWith(":") || (illustrative && !mentionsTravel)) {
         exclusion = { level: heading || 6, illustrative, ambiguous: false };
       } else if (mentionsTravel) {
         // Only ignore an isolated example or travel benefit, not a mixed paragraph with another limit.
-        const travelBenefit = /^travel (?:insurance|expenses?|allowances?|reimbursement|discounts?)\b/i.test(text);
-        if ((!illustrative && !travelBenefit) || /[.!?;] |\btravel\b.*\btravel\b/i.test(text)) return null;
+        if (mixed || (!illustrative && !travelBenefit)) return null;
       }
       continue;
     }

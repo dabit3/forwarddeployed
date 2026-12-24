@@ -233,6 +233,8 @@ test("paragraph labels cannot hide a conflicting limit or promote a sample", () 
     "<p>Preferred Qualifications</p><p>Required Qualifications:</p>",
     "<p>Optional skills</p><p><b>Requirements</b><br/></p>",
     "<p><b>Benefits</b></p><p><b>Work arrangement</b>:</p>",
+    "<h3>Benefits</h3><p><strong>Travel requirements</strong></p>",
+    "<h3>Benefits</h3><p><b>Logistics</b>:</p>",
     "<h3>Example projects</h3><p><strong>Key responsibilities</strong></p>",
   ]) {
     const other = label + "<p>Travel: 50%</p>";
@@ -243,6 +245,23 @@ test("paragraph labels cannot hide a conflicting limit or promote a sample", () 
   }
   const mixed = "<h3>Benefits</h3><p><strong>Requirements:</strong><br/>Travel: 50%</p>";
   assert.equal(posting.travelExpectation(role + mixed), null);
+});
+
+test("bold benefit bullets are not new role sections", () => {
+  const role = "<h3>Qualifications</h3><p>Travel: 20%</p>";
+  for (const bullet of [
+    "<strong>Travel insurance</strong> is fully covered.",
+    "<b>Travel insurance</b>",
+    "<strong>Health and travel insurance</strong> for you and your family.",
+    "<strong>100% coverage</strong> for travel insurance.",
+    "<strong>Paid time off</strong> for all employees.</li><li>Travel insurance",
+    "<strong>Paid time off</strong></li><li><strong>Travel insurance</strong> included.",
+  ]) {
+    const section = "<h3>Benefits</h3><ul><li>" + bullet + "</li></ul>";
+    assert.equal(posting.travelExpectation(section), null, bullet);
+    assert.equal(posting.travelExpectation(role + section), "Travel: 20%", bullet);
+    assert.equal(posting.travelExpectation(section + role), "Travel: 20%", bullet);
+  }
 });
 
 test("ordinary role prose and standalone preferences do not start excluded sections", () => {
