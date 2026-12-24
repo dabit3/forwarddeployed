@@ -65,7 +65,7 @@ export function travelExpectation(html: string): string | null {
     if (travelLabel) continue;
     const illustrative = example.test(text);
     const marker = optional.exec(text) ?? benefit.exec(text);
-    if (illustrative || marker || /\be\.g\./i.test(text)) {
+    if (illustrative || marker || (mentionsTravel && /\be\.g\./i.test(text))) {
       // ATS descriptions also use plain paragraphs for section labels and list introductions.
       const label = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
         (marker.index === 0 || text.endsWith(marker[0]) || /\bincludes?$/i.test(text))));

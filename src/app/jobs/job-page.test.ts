@@ -232,6 +232,8 @@ test("ordinary role prose and standalone preferences do not start excluded secti
     "<p>Our main customers work in insurance.</p>",
     "<li>Work with insurance clients</li>",
     "<li>[Preferred] Experience with data tools (e.g. Spark)</li>",
+    "<p>Tools you’ll use (e.g. Python):</p><ul><li>SQL</li></ul>",
+    "<h3>Tools (e.g. Python)</h3><p>SQL</p>",
   ]) assert.equal(posting.travelExpectation("<h3>About the Role</h3>" + prose + "<li>Travel up to 50% is required.</li>"),
     "Travel up to 50% is required.", prose);
 });
