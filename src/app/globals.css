@@ -229,8 +229,11 @@ article > header .freshness {
 
 .freshness span {
   display: block;
-  color: var(--color-light-text);
   text-wrap: balance;
+}
+
+.freshness .warning {
+  color: var(--color-light-text);
 }
 
 article > header .sort {

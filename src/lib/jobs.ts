@@ -115,18 +115,22 @@ export const getPostings = cache(async () => (await getCatalog()).postings);
 
 export const getRoleSnapshot = cache(async () => {
   const { current, postings } = await getCatalog();
-  // A recovered board can still miss new openings. Only flag older listings
-  // that actually made it into the index, not every failed lookup.
-  const incompleteCompanies = Object.entries(current.boards)
-    .filter(([, board]) => board.unavailable !== undefined || board.missingContext?.length || board.permanentContextError)
-    .map(([slug]) => aliases.get(slug) ?? slug);
+  const boards = Object.entries(current.boards);
+  const unavailableBoards: string[] = [];
+  const incompleteCompanies: string[] = [];
+  for (const [slug, board] of boards) {
+    const company = aliases.get(slug) ?? slug;
+    if (board.unavailable === false) unavailableBoards.push(company);
+    else if (board.unavailable || board.missingContext?.length || board.permanentContextError) incompleteCompanies.push(company);
+  }
+  // Only flag older listings that made it into the index, not every failed lookup.
   const olderPostings = postings.filter((job) => {
     const board = current.boards[job.companySlug];
     return board.unavailable || board.missingContext?.includes(job.id);
   }).map(postingHref);
   return {
     roles: groupRoles(postings, aliases),
-    freshness: { createdAt: current.createdAt, olderPostings, incompleteCompanies },
+    freshness: { createdAt: current.createdAt, boardCount: boards.length, unavailableBoards, olderPostings, incompleteCompanies },
   };
 });
 

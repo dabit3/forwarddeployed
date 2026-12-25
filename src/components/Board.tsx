@@ -235,7 +235,7 @@ export default function Board({ roles, freshness, companies, page = 1 }: {
           </h3>
           <p className="freshness">
             Count as of <time dateTime={updated.iso}>{updated.label}</time>
-            {updated.note && <span>{updated.note}</span>}
+            {updated.note && <span className={updated.warning ? "warning" : undefined}>{updated.note}</span>}
           </p>
           <p className="sort">
             Sort by{" "}

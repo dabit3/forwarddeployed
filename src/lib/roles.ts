@@ -234,19 +234,29 @@ export function formatDate(iso: string | null): string {
 
 export interface Freshness {
   createdAt: number;
+  boardCount: number;
+  /** One company slug per board with a terminal response, including aliases. */
+  unavailableBoards: string[];
   olderPostings: string[];
   incompleteCompanies: string[];
 }
 
-export function countFreshness({ createdAt, olderPostings, incompleteCompanies }: Freshness, shown: Role[], company?: string) {
+export function countFreshness(freshness: Freshness, shown: Role[], company?: string) {
+  const { createdAt, boardCount, unavailableBoards, olderPostings, incompleteCompanies } = freshness;
   const iso = new Date(createdAt).toISOString();
   const older = new Set(olderPostings);
   const reused = older.size > 0 && shown.some((role) => role.postings.some((p) => older.has(p.href)));
   const partial = company ? incompleteCompanies.includes(company) : incompleteCompanies.length > 0;
+  const unavailable = company ? unavailableBoards.filter((slug) => slug === company).length : unavailableBoards.length;
   let note = "";
   if (reused) note = "Some listings are from earlier checks. Others may be missing.";
   else if (partial) note = "Some checks failed. Roles may be missing.";
-  return { iso, label: `${formatDate(iso)}, ${iso.slice(11, 16)} UTC`, note };
+  else if (unavailable) {
+    note = company || boardCount === 1
+      ? `${unavailable} job board${unavailable === 1 ? "" : "s"} unavailable`
+      : `${unavailable} of ${boardCount} job boards unavailable`;
+  }
+  return { iso, label: `${formatDate(iso)}, ${iso.slice(11, 16)} UTC`, note, warning: reused || partial };
 }
 
 export function summarizePlaces(places: string[], max = 3): string {
