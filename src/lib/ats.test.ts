@@ -221,6 +221,19 @@ test("Greenhouse context errors preserve explicit roles and only transient failu
   assert.equal(errors.mock.callCount(), 2);
 });
 
+test("an empty Greenhouse detail response marks a gap without retrying or recovering the posting", async (t) => {
+  const calls = t.mock.method(globalThis, "fetch", async (input: string | URL | Request) =>
+    String(input).endsWith("/1") ? Response.json({}) : Response.json({ jobs: [
+      { id: 1, title: "Applied AI Engineer", absolute_url: "https://example.com/1" },
+    ] }),
+  );
+  const missing = t.mock.fn();
+  const jobs = await fetchBoard({ ats: "greenhouse", slug: "acme", name: "Acme" }, missing);
+  assert.deepEqual(jobs, []);
+  assert.deepEqual(missing.mock.calls.map((call) => call.arguments), [["acme/1", false]]);
+  assert.equal(calls.mock.callCount(), 2);
+});
+
 test("normalizes places", () => {
   assert.deepEqual(splitPlaces(["Seatle, WA; Seattle"], false), ["Seattle", "United States"]);
   assert.deepEqual(splitPlaces(["Tbilisi, Georgia; Batumi, Georgia; GE-Kutaisi"], false),

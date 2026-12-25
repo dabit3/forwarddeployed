@@ -541,6 +541,7 @@ export async function fetchBoard(company: Company, onMissingContext?: (id: strin
       if (company.ats === "greenhouse" && needsRoleContext(job.title) && !job.descriptionHtml) {
         try {
           job.descriptionHtml = await fetchGreenhouseDescription(company, job.id.slice(company.slug.length + 1));
+          if (!job.descriptionHtml?.trim()) onMissingContext?.(job.id, false);
         } catch (err) {
           onMissingContext?.(job.id, err instanceof TransientError);
           console.error(`role context ${job.id} failed:`, err instanceof Error ? err.message : err);
