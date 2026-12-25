@@ -232,6 +232,23 @@ export function formatDate(iso: string | null): string {
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${d.getUTCFullYear()}`;
 }
 
+export interface Freshness {
+  createdAt: number;
+  olderPostings: string[];
+  incompleteCompanies: string[];
+}
+
+export function countFreshness({ createdAt, olderPostings, incompleteCompanies }: Freshness, shown: Role[], company?: string) {
+  const iso = new Date(createdAt).toISOString();
+  const older = new Set(olderPostings);
+  const reused = older.size > 0 && shown.some((role) => role.postings.some((p) => older.has(p.href)));
+  const partial = company ? incompleteCompanies.includes(company) : incompleteCompanies.length > 0;
+  let note = "";
+  if (reused) note = "Some listings are from earlier checks. Others may be missing.";
+  else if (partial) note = "Some checks failed. Roles may be missing.";
+  return { iso, label: `${formatDate(iso)}, ${iso.slice(11, 16)} UTC`, note };
+}
+
 export function summarizePlaces(places: string[], max = 3): string {
   const shown = places.slice(0, max).join(", ");
   return places.length > max ? `${shown} +${places.length - max}` : shown;

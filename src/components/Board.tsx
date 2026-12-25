@@ -8,6 +8,7 @@ import {
   chunk,
   companyAliases,
   countBy,
+  countFreshness,
   filterRoles,
   filtersFromSearch,
   filtersHref,
@@ -21,6 +22,7 @@ import {
   sortByPosted,
   summarizePlaces,
   type Filters,
+  type Freshness,
   type Role,
 } from "@/lib/roles";
 import FilterLink from "./FilterLink";
@@ -82,7 +84,12 @@ let hydrated = false;
 // Every role ships with the page, so search and filters run in the browser and the URL just records them.
 // The list renders a page of companies at a time and adds the next as you near the end; each unfiltered
 // page also has its own URL (/page/2, ...), so the "More roles" link is a real link for crawlers.
-export default function Board({ roles, companies, page = 1 }: { roles: Role[]; companies: CompanyName[]; page?: number }) {
+export default function Board({ roles, freshness, companies, page = 1 }: {
+  roles: Role[];
+  freshness: Freshness;
+  companies: CompanyName[];
+  page?: number;
+}) {
   const aliases = useMemo(() => companyAliases(companies), [companies]);
   const [initial] = useState(() => (hydrated ? readLocation(roles, aliases) : null));
   const [filters, setFilters] = useState<Filters>(initial?.filters ?? {});
@@ -142,6 +149,7 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
   const linked = !filtered && !byDate;
   const matching = filterRoles(roles, active);
   const shown = newOnly ? matching.filter((r) => visit?.newKeys.has(r.key)) : matching;
+  const updated = countFreshness(freshness, shown, active.company);
   const groups = groupByCompany(shown);
   const datePages = byDate ? chunk(sortByPosted(shown)) : [];
   const companyPages = byDate ? [] : paginate(groups);
@@ -225,6 +233,10 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
             {shown.length} {newOnly ? "new" : "open"} {shown.length === 1 ? "role" : "roles"}
             {query ? ` matching \u201c${query}\u201d` : ""}
           </h3>
+          <p className="freshness">
+            Count as of <time dateTime={updated.iso}>{updated.label}</time>
+            {updated.note && <span>{updated.note}</span>}
+          </p>
           <p className="sort">
             Sort by{" "}
             <FilterLink to={{ ...active, sort: undefined }} onSelect={select} current={!byDate}>

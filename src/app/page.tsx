@@ -1,9 +1,9 @@
 import Board from "@/components/Board";
-import { companies, getRoles } from "@/lib/jobs";
+import { companies, getRoleSnapshot } from "@/lib/jobs";
 
 export const revalidate = 3600;
 
 export default async function Home() {
-  const roles = await getRoles();
-  return <Board roles={roles} companies={companies.map(({ slug, name }) => ({ slug, name }))} />;
+  const { roles, freshness } = await getRoleSnapshot();
+  return <Board roles={roles} freshness={freshness} companies={companies.map(({ slug, name }) => ({ slug, name }))} />;
 }
