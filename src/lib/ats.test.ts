@@ -204,20 +204,34 @@ test("fetches only ambiguous Greenhouse descriptions with bounded concurrency", 
   assert.ok(maxActive > 1 && maxActive <= 4);
 });
 
-test("a failed Greenhouse detail request does not hide explicit FDE roles", async (t) => {
+test("Greenhouse context errors preserve explicit roles and only transient failures allow recovery", async (t) => {
   const errors = t.mock.method(console, "error", () => {});
   t.mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     if (String(input).endsWith("/jobs?pay_transparency=true")) return Response.json({ jobs: [
       { id: 1, title: "Forward Deployed Software Engineer", absolute_url: "https://example.com/1" },
       { id: 2, title: "Applied AI Engineer", absolute_url: "https://example.com/2" },
+      { id: 3, title: "Applied AI Engineer", absolute_url: "https://example.com/3" },
     ] });
-    return new Response("Unavailable", { status: 503 });
+    return new Response("Unavailable", { status: String(input).endsWith("/3") ? 404 : 503 });
   });
-  const missing: string[] = [];
-  const jobs = await fetchBoard({ ats: "greenhouse", slug: "acme", name: "Acme" }, (id) => missing.push(id));
-  assert.deepEqual(missing, ["acme/2"]);
+  const missing: Record<string, boolean> = {};
+  const jobs = await fetchBoard({ ats: "greenhouse", slug: "acme", name: "Acme" }, (id, transient) => { missing[id] = transient; });
+  assert.deepEqual(missing, { "acme/2": true, "acme/3": false });
   assert.deepEqual(jobs.map((j) => j.id), ["acme/1"]);
-  assert.equal(errors.mock.callCount(), 1);
+  assert.equal(errors.mock.callCount(), 2);
+});
+
+test("an empty Greenhouse detail response marks a gap without retrying or recovering the posting", async (t) => {
+  const calls = t.mock.method(globalThis, "fetch", async (input: string | URL | Request) =>
+    String(input).endsWith("/1") ? Response.json({}) : Response.json({ jobs: [
+      { id: 1, title: "Applied AI Engineer", absolute_url: "https://example.com/1" },
+    ] }),
+  );
+  const missing = t.mock.fn();
+  const jobs = await fetchBoard({ ats: "greenhouse", slug: "acme", name: "Acme" }, missing);
+  assert.deepEqual(jobs, []);
+  assert.deepEqual(missing.mock.calls.map((call) => call.arguments), [["acme/1", false]]);
+  assert.equal(calls.mock.callCount(), 2);
 });
 
 test("normalizes places", () => {

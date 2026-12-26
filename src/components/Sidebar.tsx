@@ -68,7 +68,7 @@ export default function Sidebar({
           ))}
         </nav>
         <p className="note">
-          Every forward deployed engineering opening from {companies.length} company job boards, refreshed hourly.
+          We aim to check public job boards once an hour.
         </p>
       </StickyColumn>
       <nav className="companies" aria-label="Companies">
