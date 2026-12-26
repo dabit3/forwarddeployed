@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import { companies, getPosting, getRoles, type PostingDetail } from "@/lib/jobs";
 import { formatDate, postingHref } from "@/lib/roles";
-import { postingJsonLd, postingMetadata, workplaceLabel } from "@/lib/posting";
+import { postingJsonLd, postingMetadata, travelExpectation, workplaceLabel } from "@/lib/posting";
 import { IncompleteSnapshotError } from "@/lib/snapshot";
 import Footer from "@/components/Footer";
 
@@ -69,6 +69,7 @@ export default async function JobPage({ params }: { params: Params }) {
   if (!detail) notFound();
   const { job, html, siblings } = detail;
   const workplace = workplaceLabel(job);
+  const travel = travelExpectation(html);
   const jsonLd = postingJsonLd(job, html);
 
   return (
@@ -108,6 +109,12 @@ export default async function JobPage({ params }: { params: Params }) {
               <li>
                 <span>Compensation</span>
                 <span>{job.compensation}</span>
+              </li>
+            )}
+            {travel && (
+              <li>
+                <span>Travel</span>
+                <q>{travel}</q>
               </li>
             )}
           </ul>

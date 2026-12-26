@@ -2,10 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import sanitizeHtml from "sanitize-html";
 import ts from "typescript";
 import { resolveApplyUrl, type Company, type Job } from "./ats.ts";
 import { TransientError } from "./ats-request.ts";
 import * as registry from "./company-registry.ts";
+import { travelExpectation } from "./posting.ts";
 import * as roles from "./roles.ts";
 import * as snapshot from "./snapshot.ts";
 
@@ -20,7 +22,7 @@ const job: Job = {
   location: "", places: [], remote: false, team: null, compensation: null, postedAt: null, url: "https://example.com/1",
 };
 
-function loadJobs() {
+function loadJobs(description?: string) {
   const hour = 500_000;
   let now = hour * snapshot.HOUR;
   let down = false;
@@ -45,7 +47,7 @@ function loadJobs() {
       };
       if (id === "react") return { cache: (fn: unknown) => fn };
       if (id === "node:crypto") return { createHash: () => ({ update: () => ({ digest: () => "registry" }) }) };
-      if (id === "sanitize-html") return {};
+      if (id === "sanitize-html") return { default: sanitizeHtml };
       if (id === "../../data/companies.json") return { default: companies };
       if (id === "./ats") return {
         async fetchBoard(company: Company) {
@@ -54,7 +56,7 @@ function loadJobs() {
           if (down) throw new TransientError("429");
           return [];
         },
-        fetchGreenhouseDescription: async () => undefined,
+        fetchGreenhouseDescription: async () => description,
         resolveApplyUrl,
       };
       if (id === "./ats-request") return { TransientError };
@@ -71,6 +73,21 @@ function loadJobs() {
     boardReads: () => boardReads,
   };
 }
+
+test("sanitizing heading levels keeps nested travel in a sample assignment out of the role", async () => {
+  for (const [section, subheading] of [["h1", "h2"], ["h2", "h3"], ["h4", "h5"], ["h5", "h6"]]) {
+    const sample = `<${section} data-source-level="6">Sample assignment</${section}>` +
+      `<${subheading} data-source-level="1">Work Arrangement</${subheading}><p>Travel: 25%</p>`;
+    const role = `<${section}>Required qualifications</${section}><p>Travel: 10%</p>`;
+    const example = await loadJobs(sample).getPosting("board-0", "1");
+    assert.ok(example);
+    assert.match(example.html, /Travel: 25%/);
+    assert.equal(travelExpectation(example.html), null, sample);
+    const posting = await loadJobs(sample + role).getPosting("board-0", "1");
+    assert.ok(posting);
+    assert.equal(travelExpectation(posting.html), "Travel: 10%", sample);
+  }
+});
 
 test("a rejected catalog is not cached and can rebuild within the same hour", async () => {
   const jobs = loadJobs();

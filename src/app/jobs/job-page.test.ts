@@ -105,29 +105,207 @@ test("metadata keeps the generic title for a genuinely absent posting", async ()
   assert.equal(metadata.alternates, undefined);
 });
 
-test("the picker precedes Apply and uses the filtered posting's pay, description and application", async () => {
+test("the picker precedes Apply and uses the filtered posting's pay, travel, description and application", async () => {
   const grouped = roles.groupRoles([munich, india]);
   const [filtered] = roles.filterRoles(grouped, { place: "India" });
   assert.equal(grouped[0].href, "/jobs/acme/123");
   assert.equal(filtered.href, "/jobs/acme/in%2B1");
+  const html = "<p>Munich team</p><p>Travel up to <b>50%</b> is required.</p>";
   const route = loadPage(async (company, id) => {
-    if (`${company}/${id}` === munich.id) return { ...detail, siblings: [india] };
-    if (`${company}/${id}` === india.id) return { job: india, siblings: [munich], html: "<p>India team. This role is fully remote in India.</p>" };
+    if (`${company}/${id}` === munich.id) return { ...detail, html, siblings: [india] };
+    if (`${company}/${id}` === india.id) {
+      return {
+        job: india, siblings: [{ ...munich, descriptionHtml: html }],
+        html: "<p>India team. This role is fully remote in India.</p>",
+      };
+    }
     return null;
   });
   const markup = renderToStaticMarkup(await route.page({ params }) as React.ReactNode);
   assert.match(markup, /aria-current="page">Munich, Germany/);
   assert.match(markup, /href="\/jobs\/acme\/in%2B1">Remote - India<\/a>.*€100K.*class="apply".*example.com\/munich.*Munich team/);
+  assert.match(markup, /<span>Travel<\/span><q>Travel up to 50% is required\.<\/q><\/li><\/ul><p class="apply"/);
+  assert.ok(markup.includes(html));
 
   const remoteParams = Promise.resolve({ company: "acme", id: filtered.href.split("/").pop() });
   const selected = renderToStaticMarkup(await route.page({ params: remoteParams }) as React.ReactNode);
   assert.match(selected, /aria-current="page">Remote - India.*href="\/jobs\/acme\/123".*₹5M.*example.com\/india.*India team/);
-  assert.doesNotMatch(selected, /€100K|example.com\/munich|Munich team/);
+  assert.doesNotMatch(selected, /€100K|example.com\/munich|Munich team|Travel|50%/);
   const json = JSON.parse(selected.match(/<script type="application\/ld\+json">(.+?)<\/script>/)![1]);
   assert.equal(json.jobLocationType, "TELECOMMUTE");
   assert.equal(json.applicantLocationRequirements.name, "India");
   assert.equal(json.url, SITE_URL + filtered.href);
   assert.equal(json.jobLocation, undefined);
+});
+
+test("travel quotes the requirement, not an example, and keeps the employer's qualifiers", () => {
+  const example = "<p>You might spend a week traveling to support a customer integration.</p>";
+  const terms = "approximately 15% of the time for field testing and customer integrations.";
+  assert.equal(posting.travelExpectation(example), null);
+  assert.equal(posting.travelExpectation(
+    example + "<h3>What You'll Do</h3><p>Collaborate across teams.<br/><br/>Travel expected " + terms +
+    "</p><ul><li>Willingness to travel " + terms + "</li></ul>",
+  ), "Travel expected " + terms);
+  assert.equal(posting.travelExpectation(
+    "<li>Willing to travel once every <strong>4&#45;8&nbsp;weeks</strong> to see customers (as needed)</li>",
+  ), "Willing to travel once every 4-8 weeks to see customers (as needed)");
+  assert.equal(posting.travelExpectation("<p>We offer relocation assistance. Travel up to 50% is required.</p>"),
+    "Travel up to 50% is required.");
+  for (const statement of [
+    "Ability to travel 25 – 75% required. Varies by location and team.",
+    "You must be willing to travel 2 days per month.",
+    "Travel: up to 20%",
+    "This role requires 10-20% travel.",
+    "No travel is required.",
+  ]) assert.equal(posting.travelExpectation(statement), statement);
+});
+
+test("travel stays hidden for examples, benefits, ambiguous numbers and missing or conflicting terms", () => {
+  for (const html of [
+    "", "<p>100% remote</p>", "<p>Travel may be needed.</p>",
+    "<p>For example, you will travel 25% of the time.</p>",
+    "<h3>Sample week</h3><ul><li>You will travel 25% of the time.</li></ul>",
+    "<h3>A week in the life</h3><li>You will travel 2 days per week.</li>",
+    "<p>For example:</p><p>Travel up to 25% is required.</p>",
+    "<p>Here is an example.</p><p>Travel up to 25% is required.</p>",
+    "<p>e.g.</p><p>Travel up to 25% is required.</p>",
+    "<blockquote>Travel: up to 25%</blockquote>",
+    "<h3>Benefits</h3><p>Travel: 100%</p>",
+    "<h3>Benefits</h3><h4>Travel</h4><p>Travel: 100%</p>",
+    "<h3>Rewards and allowances</h3><p>Travel: 100%</p>",
+    "<li>Travel: 100% of eligible expenses reimbursed.</li>",
+    "<li>Travel: up to 50% for family members</li>",
+    "<p>Travel insurance. 100% of premiums paid.</p>",
+    "<p>Willing to travel</p><p>25% bonus</p>",
+    "<p>Travel: 25% preferred, not required.</p>",
+    "<p>In another role. Travel expected up to 20%.</p>",
+    "<p>Travel up to 50% is required. This is optional for remote roles.</p>",
+    "<p>Travel: 10%</p><p>Travel: 50%</p>",
+    "<p>Travel: 10%. Travel: 50%.</p>",
+  ]) assert.equal(posting.travelExpectation(html), null, html);
+});
+
+test("travel ignores illustrative and optional lists until a clear role section", () => {
+  const list = "<ul><li>Willing to travel up to 20% of the time.</li></ul>";
+  for (const intro of [
+    "<p>Projects might involve the following, e.g.:</p>",
+    "<p>Other skills that are nice to have:</p>",
+    "<h3>Nice-to-haves</h3>",
+    "<p>Optional qualifications</p>",
+    "<p>Here is a sample week.</p>",
+    "<p>Travel benefits</p>",
+    "<p>Our benefits include</p>",
+    "<h3>What we offer</h3>",
+    "<h3>Sample week</h3><h4>Monday</h4>",
+    "<h3>Example projects</h3><p>Key responsibilities</p>",
+    "<h3>Example projects</h3><h4>Required qualifications</h4>",
+    "<h3>Benefits</h3><h4>Travel</h4>",
+  ]) {
+    assert.equal(posting.travelExpectation(intro + list), null, intro);
+    assert.equal(posting.travelExpectation(intro + list + "<h3>What You Bring</h3><li>Travel: 10%</li>"),
+      "Travel: 10%", intro);
+  }
+});
+
+test("a possible second limit after an ambiguous heading rules out quoting either one", () => {
+  const role = "<h3>Requirements</h3><p>Travel: 10%</p>";
+  for (const headings of [
+    "<h3>Sample week</h3><h3>Monday</h3>",
+    "<h4>Example projects</h4><h4>Customer visit</h4>",
+    "<h3>Benefits</h3><h3>Getting around</h3>",
+    "<h3>Benefits</h3><h3>Other details</h3>",
+  ]) {
+    const ambiguous = headings + "<li>Willing to travel up to 20% of the time.</li>";
+    assert.equal(posting.travelExpectation(ambiguous), null, headings);
+    assert.equal(posting.travelExpectation(role + ambiguous), null, headings);
+    assert.equal(posting.travelExpectation(ambiguous + role), null, headings);
+  }
+  const arrangement = "<h3>Benefits</h3><p>Paid time off</p><h3>Work arrangement</h3><p>Travel: 50%</p>";
+  assert.equal(posting.travelExpectation(arrangement), "Travel: 50%");
+  assert.equal(posting.travelExpectation(role + arrangement), null);
+  assert.equal(posting.travelExpectation(arrangement + role), null);
+});
+
+test("paragraph labels cannot hide a conflicting limit or promote a sample", () => {
+  const role = "<h3>Requirements</h3><p>Travel: 20%</p>";
+  for (const label of [
+    "<h3>Preferred Qualifications</h3><p><strong>Required Qualifications</strong></p>",
+    "<p>Preferred Qualifications</p><p>Required Qualifications:</p>",
+    "<p>Optional skills</p><p><b>Requirements</b><br/></p>",
+    "<p><b>Benefits</b></p><p><b>Work arrangement</b>:</p>",
+    "<h3>Benefits</h3><p><strong>Travel requirements</strong></p>",
+    "<h3>Benefits</h3><p><b>Logistics</b>:</p>",
+    "<h3>Example projects</h3><p><strong>Key responsibilities</strong></p>",
+  ]) {
+    const other = label + "<p>Travel: 50%</p>";
+    assert.equal(posting.travelExpectation(other), null, label);
+    assert.equal(posting.travelExpectation(role + other), null, label);
+    assert.equal(posting.travelExpectation(other + role), null, label);
+    assert.equal(posting.travelExpectation(label + "<p>Experience with SQL.</p>" + role), "Travel: 20%", label);
+  }
+  for (const inline of [
+    "<strong>Requirements:</strong><br/>Travel: 50%",
+    "<strong>Travel requirements:</strong> up to 50%",
+    "<b>Travel</b>: 50%",
+    "Travel requirement: 50%",
+  ]) {
+    const mixed = "<h3>Benefits</h3><p>" + inline + "</p>";
+    assert.equal(posting.travelExpectation(role + mixed), null, inline);
+    assert.equal(posting.travelExpectation(mixed + role), null, inline);
+  }
+});
+
+test("bold benefit bullets are not new role sections", () => {
+  const role = "<h3>Qualifications</h3><p>Travel: 20%</p>";
+  for (const bullet of [
+    "<strong>Travel insurance</strong> is fully covered.",
+    "<b>Travel insurance</b>",
+    "<strong>Health and travel insurance</strong> for you and your family.",
+    "<strong>100% coverage</strong> for travel insurance.",
+    "<strong>Paid time off</strong> for all employees.</li><li>Travel insurance",
+    "<strong>Paid time off</strong></li><li><strong>Travel insurance</strong> included.",
+  ]) {
+    const section = "<h3>Benefits</h3><ul><li>" + bullet + "</li></ul>";
+    assert.equal(posting.travelExpectation(section), null, bullet);
+    assert.equal(posting.travelExpectation(role + section), "Travel: 20%", bullet);
+    assert.equal(posting.travelExpectation(section + role), "Travel: 20%", bullet);
+  }
+});
+
+test("ordinary role prose and standalone preferences do not start excluded sections", () => {
+  for (const prose of [
+    "<p>We build tools for the insurance industry.</p>",
+    "<p>Our main customers work in insurance.</p>",
+    "<li>Work with insurance clients</li>",
+    "<li>[Preferred] Experience with data tools (e.g. Spark)</li>",
+    "<p>Tools you’ll use (e.g. Python):</p><ul><li>SQL</li></ul>",
+    "<h3>Tools (e.g. Python)</h3><p>SQL</p>",
+  ]) assert.equal(posting.travelExpectation("<h3>About the Role</h3>" + prose + "<li>Travel up to 50% is required.</li>"),
+    "Travel up to 50% is required.", prose);
+});
+
+test("a second travel limit vetoes the quote even when it isn't phrased as a requirement", () => {
+  const location = "<p><strong>Location: </strong>Singapore (Remote with up to 25% travel)</p>";
+  const requirement = "<li>Willing to travel up to 20% of the time.</li>";
+  assert.equal(posting.travelExpectation(location + requirement), null);
+  assert.equal(posting.travelExpectation(requirement + location), null);
+  assert.equal(posting.travelExpectation(requirement + "<p>Travel insurance is 100% covered.</p>"),
+    "Willing to travel up to 20% of the time.");
+  assert.equal(posting.travelExpectation("<h3>Benefits</h3><p>Travel: 100%</p><h3>Required qualifications</h3>" + requirement),
+    "Willing to travel up to 20% of the time.");
+  for (const mixed of [
+    "Remote work is optional. Travel up to 25% is required.",
+    "Travel: 25%. Remote work is preferred.",
+    "We provide health insurance. Travel: 25%",
+    "Travel insurance is covered; travel is required up to 25%.",
+    "You must spend 25% of your time on the road with travel expenses covered.",
+    "Travel expenses are covered, but 25% of your time on the road is required.",
+    "Remote work is preferred, but travel is required up to 25%.",
+  ]) {
+    const paragraph = "<p>" + mixed + "</p>";
+    assert.equal(posting.travelExpectation(paragraph + requirement), null, mixed);
+    assert.equal(posting.travelExpectation(requirement + paragraph), null, mixed);
+  }
 });
 
 test("remote options stay visible before the overflow disclosure in large groups", async () => {
