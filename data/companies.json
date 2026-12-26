@@ -1376,6 +1376,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "hume-ai",
+    "name": "Hume AI"
+  },
+  {
+    "ats": "ashby",
     "slug": "iceye",
     "name": "ICEYE"
   },
