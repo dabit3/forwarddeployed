@@ -189,6 +189,20 @@ test("multi-location postings only supply country evidence for the corresponding
   assert.deepEqual(filterRoles(roles, { place: "San José" }).map((r) => r.href), ["/jobs/acme/3"]);
 });
 
+test("an explicit country outweighs a guess based on the city name", () => {
+  for (const [first, second, expected] of [
+    ["San Jose, CA", "San José, Costa Rica", 1],
+    ["San Jose, Costa Rica", "San José, Costa Rica", 2],
+    ["San Jose, Mexico", "San José, Mexico", 2],
+    ["Montreal, Canada", "Montréal, Québec", 2],
+  ] as const) {
+    const roles = groupRoles([first, second].map((location, i) =>
+      job({ id: `acme/${i}`, location, places: placesForPosting(location, false) }),
+    ));
+    assert.equal(filterRoles(roles, { place: roles[0].places[0] })[0].postings.length, expected, first);
+  }
+});
+
 test("hyphenated and spaced terms match the same roles", () => {
   const roles = groupRoles([
     job({ id: "acme/1" }),
