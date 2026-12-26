@@ -177,6 +177,18 @@ test("keeps names in different countries, country filters and non-Latin letters 
   assert.equal(filterRoles(roles, { place: "Mexico" })[0].postings.length, 2);
 });
 
+test("multi-location postings only supply country evidence for the corresponding city", () => {
+  const locations = ["Montréal; New York", "Montreal, Canada", "US-CA-San Jose; London", "CR-Heredia; CR-San José; New York"];
+  const roles = groupRoles(locations.map((location, i) =>
+    job({ id: `acme/${i}`, title: `FDE ${i}`, location, places: placesForPosting(location, false) }),
+  ));
+  const counts = new Map(countPlaces(roles));
+  assert.equal(counts.get("Montréal"), 2);
+  assert.ok(!counts.has("Montreal"));
+  assert.deepEqual(filterRoles(roles, { place: "San Jose" }).map((r) => r.href), ["/jobs/acme/2"]);
+  assert.deepEqual(filterRoles(roles, { place: "San José" }).map((r) => r.href), ["/jobs/acme/3"]);
+});
+
 test("hyphenated and spaced terms match the same roles", () => {
   const roles = groupRoles([
     job({ id: "acme/1" }),

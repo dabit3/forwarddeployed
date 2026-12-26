@@ -290,7 +290,12 @@ function namedCountries(raw: string): string[] {
   return countries;
 }
 
-export function splitPlaces(locations: string[], remote: boolean, includeDerivedCountries = true): string[] {
+export function splitPlaces(
+  locations: string[],
+  remote: boolean,
+  includeDerivedCountries = true,
+  onCity?: (place: string, country: string) => void,
+): string[] {
   const out = new Set<string>();
   for (const loc of locations) {
     for (const raw of loc.split(/\s*[;|/•]\s*|\s+or\s+/i)) {
@@ -315,9 +320,10 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
         .replace(/\s+[-–]\s*remote$/i, "");
       const place = normalizePlace(locality);
       if (place) out.add(place);
-      if (includeDerivedCountries || !place || place === "Remote") {
-        const country = region ?? countryOf(locality, place);
-        if (country) out.add(country);
+      const country = region ?? countryOf(locality, place);
+      if (country) {
+        if (includeDerivedCountries || !place || place === "Remote") out.add(country);
+        if (place && place !== "Remote" && place !== country) onCity?.(place, country);
       }
     }
   }

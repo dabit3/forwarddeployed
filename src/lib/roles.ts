@@ -7,6 +7,8 @@ export interface Role {
   /** Canonical company filter slug, not necessarily the posting's board slug. */
   companySlug: string;
   places: string[];
+  /** Don't fold accents when the same city key has conflicting countries. */
+  distinctPlaces?: string[];
   remote: boolean;
   postedAt: string | null;
   /** Detail page of the posting whose date is shown. */
@@ -36,27 +38,15 @@ function cityKey(place: string): string {
 // Prefer the accented spelling from the full board, even when only one employer is selected.
 function indexPlaces(roles: Role[]) {
   const exact = new Map<string, string>();
-  const cities = new Map<string, { label: string; country?: string; ambiguous?: boolean }>();
-  for (const role of roles) {
-    for (const { places, displayPlaces } of role.postings) {
-      // Country codes can add derived countries outside isCountry's list (CR-San José).
-      const [country, other] = places.filter((p) =>
-        isCountry(p) || (p !== "Remote" && displayPlaces && !displayPlaces.includes(p)),
-      );
-      for (const place of places) {
-        const lower = place.normalize().toLowerCase();
-        exact.set(lower, place);
-        const key = cityKey(place);
-        if (key === "remote" || isCountry(key)) continue;
-        const city = cities.get(key) ?? { label: place };
-        if (city.label.toLowerCase() === key && lower !== key) city.label = place;
-        // A multi-country posting doesn't say which city belongs to which country.
-        if (country && !other) {
-          if (city.country && city.country !== country) city.ambiguous = true;
-          city.country = country;
-        }
-        cities.set(key, city);
-      }
+  const cities = new Map<string, string>();
+  for (const { places, distinctPlaces } of roles) {
+    for (const place of places) {
+      const lower = place.normalize().toLowerCase();
+      exact.set(lower, place);
+      const key = cityKey(place);
+      if (key === "remote" || isCountry(key) || distinctPlaces?.includes(place)) continue;
+      const current = cities.get(key);
+      if (!current || (current.toLowerCase() === key && lower !== key)) cities.set(key, place);
     }
   }
   return { cities, exact };
@@ -71,8 +61,7 @@ function placeLabel(roles: Role[], place: string): string {
     index = indexPlaces(roles);
     placeIndexes.set(roles, index);
   }
-  const city = index.cities.get(cityKey(place));
-  return city && !city.ambiguous ? city.label : index.exact.get(place.normalize().toLowerCase()) ?? place;
+  return index.cities.get(cityKey(place)) ?? index.exact.get(place.normalize().toLowerCase()) ?? place;
 }
 
 function locationWords(text: string): string[] {
@@ -116,9 +105,9 @@ function postingSummary(postings: RolePosting[]): Pick<Role, "href" | "postedAt"
   return { href, postedAt };
 }
 
-function postingDisplayPlaces(job: Job): string[] {
+function postingDisplayPlaces(job: Job, onCity: (place: string, country: string) => void): string[] {
   if (!job.location) return localPlaces(job.places);
-  const explicit = new Set(splitPlaces([job.location], job.remote, false).map((p) => p.toLowerCase()));
+  const explicit = new Set(splitPlaces([job.location], job.remote, false, onCity).map((p) => p.toLowerCase()));
   const matched = job.places.filter((p) => explicit.has(p.toLowerCase()));
   return matched.length ? matched : localPlaces(job.places);
 }
@@ -138,11 +127,18 @@ export function companyAliases(boards: Pick<Company, "slug" | "name">[]): Readon
 /** Companies often post one listing per city; fold those into a single role. */
 export function groupRoles(jobs: Job[], aliases?: ReadonlyMap<string, string>): Role[] {
   const roles = new Map<string, Omit<Role, "href" | "postedAt">>();
+  // Capture each city's own country before splitPlaces flattens multi-location postings.
+  const countries = new Map<string, string | null>();
+  function recordCountry(place: string, country: string) {
+    const key = cityKey(place);
+    const previous = countries.get(key);
+    countries.set(key, previous === undefined || previous === country ? country : null);
+  }
   for (const job of jobs) {
     const group = `${job.companySlug}:${roleTitleKey(job.title)}`;
     const posting: RolePosting = {
       places: [...job.places],
-      displayPlaces: postingDisplayPlaces(job),
+      displayPlaces: postingDisplayPlaces(job, recordCountry),
       remote: job.remote,
       postedAt: job.postedAt,
       href: postingHref(job),
@@ -170,10 +166,11 @@ export function groupRoles(jobs: Job[], aliases?: ReadonlyMap<string, string>): 
     for (const p of job.places) if (!role.places.includes(p)) role.places.push(p);
   }
   return sortByPosted(
-    [...roles.values()].map((r) => ({
-      ...r,
-      ...postingSummary(r.postings),
-    })),
+    [...roles.values()].map((r) => {
+      const distinct = r.places.filter((p) => countries.get(cityKey(p)) === null);
+      if (distinct.length) r.distinctPlaces = distinct;
+      return { ...r, ...postingSummary(r.postings) };
+    }),
   );
 }
 
