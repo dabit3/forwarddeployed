@@ -1331,6 +1331,11 @@
   },
   {
     "ats": "greenhouse",
+    "slug": "helsing",
+    "name": "Helsing"
+  },
+  {
+    "ats": "greenhouse",
     "slug": "heraldapi",
     "name": "Herald"
   },
@@ -2484,6 +2489,11 @@
     "ats": "lever",
     "slug": "shyftlabs",
     "name": "ShyftLabs"
+  },
+  {
+    "ats": "ashby",
+    "slug": "sierra",
+    "name": "Sierra"
   },
   {
     "ats": "ashby",
