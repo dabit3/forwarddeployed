@@ -1,5 +1,5 @@
 import type { Company } from "@/lib/ats";
-import { countBy, filterRoles, type Filters, type Role } from "@/lib/roles";
+import { countBy, countPlaces, filterRoles, type Filters, type Role } from "@/lib/roles";
 import FilterLink from "./FilterLink";
 import RemoteFilter from "./RemoteFilter";
 import SearchBox from "./SearchBox";
@@ -30,7 +30,7 @@ export default function Sidebar({
 }) {
   const forPlaces = filterRoles(roles, { ...filters, place: undefined });
   const forCompanies = filterRoles(roles, { ...filters, company: undefined });
-  const places = countBy(forPlaces, (r) => r.places);
+  const places = countPlaces(roles, forPlaces);
   const cities = places.filter(([p]) => p !== "Remote").slice(0, MAX_PLACES);
   if (filters.place && !cities.some(([p]) => p === filters.place)) {
     cities.push([filters.place, places.find(([p]) => p === filters.place)?.[1] ?? 0]);

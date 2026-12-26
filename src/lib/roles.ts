@@ -28,6 +28,53 @@ function locationKey(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
+// Match whole labels. Combining marks in other scripts can be distinct letters.
+function cityKey(place: string): string {
+  return place.normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").toLowerCase();
+}
+
+// Prefer the accented spelling from the full board, even when only one employer is selected.
+function indexPlaces(roles: Role[]) {
+  const exact = new Map<string, string>();
+  const cities = new Map<string, { label: string; country?: string; ambiguous?: boolean }>();
+  for (const role of roles) {
+    for (const { places, displayPlaces } of role.postings) {
+      // Country codes can add derived countries outside isCountry's list (CR-San José).
+      const [country, other] = places.filter((p) =>
+        isCountry(p) || (p !== "Remote" && displayPlaces && !displayPlaces.includes(p)),
+      );
+      for (const place of places) {
+        const lower = place.normalize().toLowerCase();
+        exact.set(lower, place);
+        const key = cityKey(place);
+        if (key === "remote" || isCountry(key)) continue;
+        const city = cities.get(key) ?? { label: place };
+        if (city.label.toLowerCase() === key && lower !== key) city.label = place;
+        // A multi-country posting doesn't say which city belongs to which country.
+        if (country && !other) {
+          if (city.country && city.country !== country) city.ambiguous = true;
+          city.country = country;
+        }
+        cities.set(key, city);
+      }
+    }
+  }
+  return { cities, exact };
+}
+
+// All picker counts and posting filters share the same immutable board snapshot.
+const placeIndexes = new WeakMap<Role[], ReturnType<typeof indexPlaces>>();
+
+function placeLabel(roles: Role[], place: string): string {
+  let index = placeIndexes.get(roles);
+  if (!index) {
+    index = indexPlaces(roles);
+    placeIndexes.set(roles, index);
+  }
+  const city = index.cities.get(cityKey(place));
+  return city && !city.ambiguous ? city.label : index.exact.get(place.normalize().toLowerCase()) ?? place;
+}
+
 function locationWords(text: string): string[] {
   return locationKey(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 }
@@ -158,7 +205,7 @@ function searchTerm(word: string, index: number, words: string[]): (posting: Rol
 
 export function filterRoles(roles: Role[], f: Filters): Role[] {
   const legacyRemote = f.place?.toLowerCase() === "remote";
-  const placeFilter = legacyRemote ? undefined : f.place?.toLowerCase();
+  const placeFilter = f.place && !legacyRemote ? placeLabel(roles, f.place) : undefined;
   const remote = f.remote || legacyRemote;
   // Lowercase prepositions before another term aren't country codes ("FDE in London").
   const terms = (f.q ?? "").normalize("NFKC").replace(/\b(?:in|at|to)\s+(?=\S)/g, "")
@@ -169,7 +216,7 @@ export function filterRoles(roles: Role[], f: Filters): Role[] {
     if (!placeFilter && !remote && !terms.length) return [r];
     const postings = r.postings.filter((p) => {
       if (remote && !p.remote) return false;
-      if (placeFilter && !p.places.some((place) => place.toLowerCase() === placeFilter)) return false;
+      if (placeFilter && !p.places.some((place) => placeLabel(roles, place) === placeFilter)) return false;
       return terms.every((matches) => matches(p, r.company));
     });
     if (!postings.length) return [];
@@ -203,13 +250,7 @@ export function filtersFromSearch(search: string, roles: Role[] = [], aliases?: 
   let place = one("place") ?? one("location");
   const legacyRemote = place?.toLowerCase() === "remote";
   if (legacyRemote) place = undefined;
-  if (place) {
-    const places = new Set(roles.flatMap((role) => role.places));
-    if (!places.has(place)) {
-      const key = locationKey(place);
-      place = [...places].find((label) => locationKey(label) === key) ?? place;
-    }
-  }
+  if (place) place = placeLabel(roles, place);
   const company = one("company");
   const filters: Filters = { place, company: company && (aliases?.get(company) ?? company), q: one("q") };
   if (legacyRemote || one("remote") === "1") filters.remote = true;
@@ -221,6 +262,10 @@ export function countBy(roles: Role[], keys: (r: Role) => string[]): [string, nu
   const counts = new Map<string, number>();
   for (const r of roles) for (const k of keys(r)) counts.set(k, (counts.get(k) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+export function countPlaces(roles: Role[], matching = roles): [string, number][] {
+  return countBy(matching, (r) => [...new Set(r.places.map((p) => placeLabel(roles, p)))]);
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

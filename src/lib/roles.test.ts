@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import companies from "../../data/companies.json" with { type: "json" };
-import type { Job } from "./ats.ts";
+import { placesForPosting, type Job } from "./ats.ts";
 import {
   chunk,
   companyAliases,
   countBy,
+  countPlaces,
   filterRoles,
   filtersFromSearch,
   filtersHref,
@@ -118,6 +119,62 @@ test("keeps shared location filters working when labels change case", () => {
     assert.deepEqual(filterRoles(roles, filtersFromSearch(search)), filterRoles(roles, filters));
   }
   assert.equal(filtersFromSearch("?place=London&location=CANADA", roles).place, "London");
+});
+
+test("both city spellings and old links select the same postings, not nearby labels", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1", location: "Montreal", places: ["Montreal"] }),
+    job({ id: "acme/2", location: "Montréal", places: ["Montréal"], postedAt: "2026-10-02" }),
+    job({ id: "acme/3", location: "Montreal West", places: ["Montreal West"], remote: true, postedAt: "2026-10-03" }),
+    job({ id: "beta/1", companySlug: "beta", company: "Beta", location: "Montreal", places: ["Montreal"] }),
+  ]);
+  for (const place of ["Montreal", "Montréal", "MONTRE\u0301AL"]) {
+    const matches = filterRoles(roles, { place });
+    assert.deepEqual(matches.map((r) => r.href), ["/jobs/acme/2", "/jobs/beta/1"]);
+    assert.deepEqual(matches[0].postings.map((p) => p.displayPlaces), [["Montreal"], ["Montréal"]]);
+    assert.deepEqual(rolePlaces(matches[1]), ["Montreal"]);
+    assert.deepEqual(filterRoles(roles, { place, remote: true }), []);
+    for (const param of ["place", "location"]) {
+      const filters = filtersFromSearch(`?${param}=${encodeURIComponent(place)}&company=beta`, roles);
+      assert.equal(filters.place, "Montréal");
+      assert.deepEqual(filterRoles(roles, filters), [matches[1]]);
+    }
+  }
+});
+
+test("counts a city once per role and keeps its picker label when other filters narrow the list", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1", location: "Zurich; Zürich", places: ["Zurich", "Zürich"] }),
+    job({ id: "acme/2", location: "Zürich", places: ["Zürich"] }),
+    job({ id: "acme/3", location: "Switzerland - Zurich", places: ["Switzerland - Zurich"] }),
+    job({ id: "beta/1", companySlug: "beta", company: "Beta", location: "Zurich", places: ["Zurich"], remote: true }),
+  ]);
+  assert.deepEqual(countPlaces(roles), [["Zürich", 2], ["Switzerland - Zurich", 1]]);
+  const remote = filterRoles(roles, { remote: true });
+  assert.deepEqual(countPlaces(roles, remote), [["Zürich", 1]]);
+  assert.deepEqual(filterRoles(roles, { place: "Zürich", remote: true }), remote);
+});
+
+test("a saved city link survives a refresh with only the other spelling", () => {
+  for (const [old, current] of [["Bogota", "Bogotá"], ["Bogotá", "Bogota"]]) {
+    const roles = groupRoles([job({ location: current, places: [current] })]);
+    const search = filtersHref({ place: old, q: "FDE", sort: "newest" }).slice(1);
+    assert.deepEqual(filterRoles(roles, filtersFromSearch(search)), roles);
+    assert.equal(filtersHref(filtersFromSearch(search, roles)), filtersHref({ place: current, q: "FDE", sort: "newest" }));
+  }
+});
+
+test("keeps names in different countries, country filters and non-Latin letters distinct", () => {
+  const roles = groupRoles(["US-CA-San Jose", "CR-San José", "MX-México", "Mexico", "さか", "さが"].map((location, i) =>
+    job({ id: `acme/${i}`, location, places: placesForPosting(location, false) }),
+  ));
+  const counts = new Map(countPlaces(roles));
+  for (const [place, i] of [["San Jose", 0], ["San José", 1], ["México", 2], ["さか", 4], ["さが", 5]] as const) {
+    const filters = filtersFromSearch(`?place=${place}`, roles);
+    assert.equal(counts.get(place), 1);
+    assert.deepEqual(filterRoles(roles, filters)[0].postings.map((p) => p.href), [`/jobs/acme/${i}`]);
+  }
+  assert.equal(filterRoles(roles, { place: "Mexico" })[0].postings.length, 2);
 });
 
 test("hyphenated and spaced terms match the same roles", () => {
