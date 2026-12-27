@@ -376,6 +376,43 @@ article > header a:hover {
   font-size: var(--font-sm);
 }
 
+.suggestions {
+  max-width: 26rem;
+  margin: var(--unit-base) auto;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--color-light-border);
+  color: var(--color-light-text);
+  font-size: var(--font-base);
+}
+
+.suggestions a,
+.suggestions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--unit-sm);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--unit-sm) 0;
+  border: none;
+  border-top: 1px solid var(--color-light-border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.suggestions button:hover {
+  color: var(--color-light-accent);
+}
+
+.suggestions span:last-child {
+  white-space: nowrap;
+}
+
 .more {
   margin: var(--unit-xl) 0;
 }

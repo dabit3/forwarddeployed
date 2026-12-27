@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import companies from "../../data/companies.json" with { type: "json" };
 import type { Job } from "./ats.ts";
 import {
+  boardResults,
   chunk,
   companyAliases,
   countBy,
@@ -230,6 +231,55 @@ test("remote search, legacy links and the workplace filter select the same posti
   const filters = { place: "United States", remote: true, q: "FDE", company: "acme" };
   assert.deepEqual(filtersFromSearch(filtersHref(filters).slice(1)), filters);
   assert.equal(roleListKey({ remote: true }, 3), "/?remote=1@1");
+});
+
+test("empty results count roles, not postings, and drop only one filter per link", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1" }),
+    job({ id: "acme/2" }),
+    job({ id: "acme/3", location: "Paris", places: ["Paris"], remote: true }),
+    job({ id: "beta/1", company: "Beta", companySlug: "beta", remote: true }),
+    job({ id: "beta/2", company: "Beta", companySlug: "beta", remote: true, title: "Staff FDE" }),
+  ]);
+  const url = "/?place=London&remote=1&company=acme&q=FDE&sort=newest";
+  const filters = filtersFromSearch(url.slice(1));
+  const { shown, suggestions } = boardResults(roles, filters);
+  assert.deepEqual(shown, []);
+  assert.equal(filtersHref(filters), url);
+  // Dropping the query cannot combine Acme's London and remote postings.
+  assert.deepEqual(suggestions.map(({ remove, to, count }) => [remove, filtersHref(to), count]), [
+    ["remote", "/?place=London&company=acme&q=FDE&sort=newest", 1],
+    ["place", "/?remote=1&company=acme&q=FDE&sort=newest", 1],
+    ["company", "/?place=London&remote=1&q=FDE&sort=newest", 2],
+  ]);
+});
+
+test("clearing search is offered only when it alone recovers matches", () => {
+  const roles = groupRoles([job({})]);
+  const filters = { q: "staff", place: "London" };
+  assert.deepEqual(boardResults(roles, filters).suggestions, [
+    { remove: "q", to: { ...filters, q: undefined }, count: 1 },
+  ]);
+  assert.deepEqual(boardResults(roles, { ...filters, remote: true }).suggestions, []);
+  assert.deepEqual(boardResults([], filters).suggestions, []);
+  assert.deepEqual(boardResults(roles, { place: "London" }), { shown: roles, suggestions: [] });
+});
+
+test("only dropping the new-only filter can count previously seen roles", () => {
+  const roles = groupRoles([
+    job({ id: "acme/1" }),
+    job({ id: "beta/1", company: "Beta", companySlug: "beta" }),
+    job({ id: "gamma/1", company: "Gamma", companySlug: "gamma" }),
+  ]);
+  const newKeys = new Set(roles.filter((r) => r.companySlug === "beta").map((r) => r.key));
+  const filters = { company: "acme", place: "London" };
+  assert.deepEqual(boardResults(roles, filters, newKeys).suggestions, [
+    { remove: "company", to: { ...filters, company: undefined }, count: 1 },
+    { remove: "newOnly", to: filters, count: 1 },
+  ]);
+  assert.deepEqual(boardResults(roles, filters, new Set()).suggestions, [
+    { remove: "newOnly", to: filters, count: 1 },
+  ]);
 });
 
 test("formats dates like the archive list", () => {
