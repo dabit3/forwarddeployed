@@ -1931,6 +1931,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "openai-deployment-company",
+    "name": "OpenAI Deployment Company"
+  },
+  {
+    "ats": "ashby",
     "slug": "openrouter",
     "name": "OpenRouter"
   },
@@ -2454,6 +2459,11 @@
     "ats": "ashby",
     "slug": "seamflow",
     "name": "Seamflow"
+  },
+  {
+    "ats": "ashby",
+    "slug": "sema4.ai",
+    "name": "Sema4.ai"
   },
   {
     "ats": "ashby",
