@@ -1180,6 +1180,11 @@
     "name": "Glimpse"
   },
   {
+    "ats": "greenhouse",
+    "slug": "globalityinc",
+    "name": "Globality"
+  },
+  {
     "ats": "ashby",
     "slug": "goaly",
     "name": "Goaly"
@@ -1263,6 +1268,11 @@
     "ats": "greenhouse",
     "slug": "habitathealth",
     "name": "Habitat Health"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "hackerrank",
+    "name": "HackerRank"
   },
   {
     "ats": "ashby",
@@ -1410,6 +1420,11 @@
     "name": "Intellishore"
   },
   {
+    "ats": "lever",
+    "slug": "intenseye",
+    "name": "Intenseye"
+  },
+  {
     "slug": "intercom",
     "ats": "greenhouse",
     "name": "Intercom"
@@ -1545,6 +1560,11 @@
     "name": "Level AI"
   },
   {
+    "ats": "greenhouse",
+    "slug": "levio",
+    "name": "Levio"
+  },
+  {
     "ats": "lever",
     "slug": "liatrio",
     "name": "Liatrio"
@@ -1588,6 +1608,11 @@
     "ats": "greenhouse",
     "slug": "llrpartnersjobs",
     "name": "LLR Partners"
+  },
+  {
+    "ats": "lever",
+    "slug": "loadsmart",
+    "name": "Loadsmart"
   },
   {
     "ats": "greenhouse",
@@ -1653,6 +1678,11 @@
     "ats": "ashby",
     "slug": "matter-intelligence",
     "name": "Matter Intelligence"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "mattermost",
+    "name": "Mattermost"
   },
   {
     "ats": "ashby",
@@ -2576,6 +2606,11 @@
     "name": "SolveAI"
   },
   {
+    "ats": "lever",
+    "slug": "sonarsource",
+    "name": "Sonar"
+  },
+  {
     "ats": "greenhouse",
     "slug": "sonatus",
     "name": "Sonatus"
@@ -2834,6 +2869,11 @@
     "ats": "ashby",
     "slug": "thread-ai",
     "name": "Thread AI"
+  },
+  {
+    "ats": "lever",
+    "slug": "tildei",
+    "name": "Tildei"
   },
   {
     "slug": "tines",
