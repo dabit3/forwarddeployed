@@ -3141,6 +3141,11 @@
     "name": "ZoomInfo"
   },
   {
+    "ats": "greenhouse",
+    "slug": "zuora",
+    "name": "Zuora"
+  },
+  {
     "ats": "ashby",
     "slug": "altana",
     "name": "Altana",
@@ -3223,6 +3228,12 @@
     "slug": "jobgether",
     "name": "Jobgether",
     "rejectionReason": "Job aggregator, not the direct employer."
+  },
+  {
+    "ats": "ashby",
+    "slug": "keplar",
+    "name": "Keplar",
+    "rejectionReason": "Reviewed role delivers consumer research, not customer-facing engineering."
   },
   {
     "ats": "ashby",
