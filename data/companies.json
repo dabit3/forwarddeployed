@@ -3226,6 +3226,12 @@
   },
   {
     "ats": "ashby",
+    "slug": "lavendo",
+    "name": "Lavendo",
+    "rejectionReason": "Staffing agency, not the direct employer."
+  },
+  {
+    "ats": "ashby",
     "slug": "level",
     "name": "Level",
     "rejectionReason": "Reviewed role is internal AI work."
