@@ -692,6 +692,11 @@
   },
   {
     "ats": "ashby",
+    "slug": "confido",
+    "name": "Confido"
+  },
+  {
+    "ats": "ashby",
     "slug": "context",
     "name": "Context"
   },
