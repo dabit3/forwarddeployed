@@ -546,6 +546,12 @@
   },
   {
     "ats": "ashby",
+    "slug": "claimsorted",
+    "name": "ClaimSorted",
+    "rejectionReason": "The only match coordinates partner deployments in Operations rather than doing engineering."
+  },
+  {
+    "ats": "ashby",
     "slug": "clarasight",
     "name": "Clarasight"
   },
@@ -1648,6 +1654,11 @@
     "ats": "lever",
     "slug": "matillion",
     "name": "Matillion"
+  },
+  {
+    "ats": "greenhouse",
+    "slug": "mattermost",
+    "name": "Mattermost"
   },
   {
     "ats": "ashby",
