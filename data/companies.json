@@ -581,6 +581,11 @@
     "name": "Cleartelligence"
   },
   {
+    "ats": "ashby",
+    "slug": "clickhouse",
+    "name": "ClickHouse"
+  },
+  {
     "slug": "cloudflare",
     "ats": "greenhouse",
     "name": "Cloudflare"
@@ -1471,6 +1476,11 @@
     "name": "Judi Health"
   },
   {
+    "ats": "greenhouse",
+    "slug": "kalepa",
+    "name": "Kalepa"
+  },
+  {
     "slug": "kastle",
     "ats": "ashby",
     "name": "Kastle"
@@ -1624,6 +1634,11 @@
     "ats": "ashby",
     "slug": "luminai",
     "name": "Luminai"
+  },
+  {
+    "ats": "ashby",
+    "slug": "lunon",
+    "name": "Lunon"
   },
   {
     "ats": "ashby",
