@@ -3220,6 +3220,12 @@
   },
   {
     "ats": "greenhouse",
+    "slug": "digicert",
+    "name": "DigiCert",
+    "rejectionReason": "Reviewed role embeds with internal business functions (Finance), not customer-facing deployment."
+  },
+  {
+    "ats": "greenhouse",
     "slug": "distantjob",
     "name": "DistantJob",
     "rejectionReason": "Staffing agency, not the direct employer."
