@@ -95,19 +95,14 @@
     "name": "Alloy"
   },
   {
-    "ats": "greenhouse",
-    "slug": "altanaai",
+    "ats": "ashby",
+    "slug": "altana",
     "name": "Altana"
   },
   {
     "ats": "ashby",
     "slug": "alterion",
     "name": "Alterion"
-  },
-  {
-    "ats": "ashby",
-    "slug": "Amari",
-    "name": "Amari"
   },
   {
     "ats": "ashby",
@@ -701,19 +696,9 @@
     "name": "Confido"
   },
   {
-    "ats": "ashby",
-    "slug": "context",
-    "name": "Context"
-  },
-  {
     "slug": "coreweave",
     "ats": "greenhouse",
     "name": "CoreWeave"
-  },
-  {
-    "ats": "greenhouse",
-    "slug": "coursera",
-    "name": "Coursera"
   },
   {
     "ats": "ashby",
@@ -806,7 +791,7 @@
     "name": "deepset"
   },
   {
-    "ats": "greenhouse",
+    "ats": "ashby",
     "slug": "defenseunicorns",
     "name": "Defense Unicorns"
   },
@@ -1571,8 +1556,8 @@
     "name": "Liatrio"
   },
   {
-    "ats": "greenhouse",
-    "slug": "liberate",
+    "ats": "ashby",
+    "slug": "liberateai",
     "name": "Liberate"
   },
   {
@@ -1921,8 +1906,8 @@
     "name": "Novita AI"
   },
   {
-    "ats": "greenhouse",
-    "slug": "ocrolusinc",
+    "ats": "ashby",
+    "slug": "ocrolus",
     "name": "Ocrolus"
   },
   {
@@ -3175,12 +3160,6 @@
     "ats": "greenhouse",
     "slug": "zuora",
     "name": "Zuora"
-  },
-  {
-    "ats": "ashby",
-    "slug": "altana",
-    "name": "Altana",
-    "rejectionReason": "Duplicate of the listed Altana board (greenhouse/altanaai)."
   },
   {
     "ats": "ashby",
