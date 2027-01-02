@@ -3237,6 +3237,12 @@
     "rejectionReason": "Reviewed role is internal, not customer-facing deployment."
   },
   {
+    "ats": "ashby",
+    "slug": "eleve-talent",
+    "name": "Eleve Talent (F2)",
+    "rejectionReason": "Recruiting board listing roles for other companies, not the direct employer."
+  },
+  {
     "ats": "lever",
     "slug": "esrtreit",
     "name": "Empire State Realty Trust",
