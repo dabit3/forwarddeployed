@@ -1,7 +1,7 @@
 "use client";
 
 import type { Company } from "@/lib/ats";
-import { countBy, filterRoles, type Filters, type Role } from "@/lib/roles";
+import { countBy, countPlaces, filterRoles, type Filters, type Role } from "@/lib/roles";
 import FilterLink from "./FilterLink";
 import RemoteFilter from "./RemoteFilter";
 import SearchBox from "./SearchBox";
@@ -22,7 +22,7 @@ export default function MobileBar({
   query: string;
   onSearch: (q: string) => void;
 }) {
-  const places = countBy(filterRoles(roles, { ...filters, place: undefined }), (r) => r.places)
+  const places = countPlaces(roles, filterRoles(roles, { ...filters, place: undefined }))
     .filter(([place]) => place !== "Remote");
   if (filters.place && !places.some(([p]) => p === filters.place)) places.push([filters.place, 0]);
 

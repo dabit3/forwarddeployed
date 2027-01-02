@@ -250,6 +250,21 @@ function regionName(code: string): string | undefined {
   return code === "GE" ? GEORGIA : REGION_NAMES.of(code);
 }
 
+// Resolve country suffixes outside the short list of filters, only during server-side grouping.
+const REGION_LABELS = new Map<string, string>();
+function countrySuffix(locality: string): string | undefined {
+  const suffix = /,\s*([^,]+)$/.exec(locality)?.[1].trim();
+  if (!suffix) return;
+  if (!REGION_LABELS.size) {
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for (const a of letters) for (const b of letters) {
+      const name = regionName(a + b);
+      if (name) REGION_LABELS.set(name.toLowerCase(), name);
+    }
+  }
+  return REGION_LABELS.get(suffix.toLowerCase());
+}
+
 export function searchPlaceAlias(token: string): string | undefined {
   switch (token) {
     case "sf": return "San Francisco";
@@ -290,7 +305,12 @@ function namedCountries(raw: string): string[] {
   return countries;
 }
 
-export function splitPlaces(locations: string[], remote: boolean, includeDerivedCountries = true): string[] {
+export function splitPlaces(
+  locations: string[],
+  remote: boolean,
+  includeDerivedCountries = true,
+  onCity?: (place: string, country: string) => void,
+): string[] {
   const out = new Set<string>();
   for (const loc of locations) {
     for (const raw of loc.split(/\s*[;|/•]\s*|\s+or\s+/i)) {
@@ -315,9 +335,12 @@ export function splitPlaces(locations: string[], remote: boolean, includeDerived
         .replace(/\s+[-–]\s*remote$/i, "");
       const place = normalizePlace(locality);
       if (place) out.add(place);
-      if (includeDerivedCountries || !place || place === "Remote") {
-        const country = region ?? countryOf(locality, place);
-        if (country) out.add(country);
+      const country = region ?? countryOf(locality, place);
+      if (country && (includeDerivedCountries || !place || place === "Remote")) out.add(country);
+      if (onCity && place && place !== "Remote") {
+        // Prefer "San Jose, Costa Rica" to the default US inference for "San Jose".
+        const origin = region ?? countrySuffix(locality) ?? country;
+        if (origin && origin !== place) onCity(place, origin);
       }
     }
   }
