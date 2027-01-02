@@ -186,6 +186,30 @@ export function filterRoles(roles: Role[], f: Filters): Role[] {
   return narrowed ? sortByPosted(result) : result;
 }
 
+interface FilterSuggestion {
+  remove: Exclude<keyof Filters, "sort"> | "newOnly";
+  to: Filters;
+  count: number;
+}
+
+/** A supplied key set restricts both results and alternatives to roles new to this browser. */
+export function boardResults(roles: Role[], filters: Filters, newKeys?: ReadonlySet<string>) {
+  const visible = (matches: Role[]) => newKeys ? matches.filter((r) => newKeys.has(r.key)) : matches;
+  const matching = filterRoles(roles, filters);
+  const shown = visible(matching);
+  const suggestions: FilterSuggestion[] = [];
+  if (shown.length) return { shown, suggestions };
+
+  for (const remove of ["remote", "place", "company", "q"] as const) {
+    if (!filters[remove]) continue;
+    const to = { ...filters, [remove]: undefined };
+    const count = visible(filterRoles(roles, to)).length;
+    if (count) suggestions.push({ remove, to, count });
+  }
+  if (newKeys && matching.length) suggestions.push({ remove: "newOnly", to: filters, count: matching.length });
+  return { shown, suggestions };
+}
+
 export function filtersHref(f: Filters): string {
   const p = new URLSearchParams();
   if (f.place) p.set("place", f.place);

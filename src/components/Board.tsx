@@ -5,10 +5,10 @@ import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, use
 import type { Company } from "@/lib/ats";
 import { debounceScrollSave, roleScrollTop } from "@/lib/scroll";
 import {
+  boardResults,
   chunk,
   companyAliases,
   countBy,
-  filterRoles,
   filtersFromSearch,
   filtersHref,
   formatDate,
@@ -31,6 +31,14 @@ import VisitNotice from "./VisitNotice";
 import useVisitHighlights from "./useVisitHighlights";
 
 type CompanyName = Pick<Company, "slug" | "name">;
+
+const suggestionLabels = {
+  remote: "Turn off Remote",
+  place: "Search all locations",
+  company: "Search all companies",
+  q: "Clear search text",
+  newOnly: "Include previously seen roles",
+};
 
 function heading(f: Filters, companies: CompanyName[]): string {
   const company = f.company ? companies.find((c) => c.slug === f.company)?.name : undefined;
@@ -140,8 +148,7 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
   const byDate = active.sort === "newest";
   // Only the default company list has its own /page/n URLs; any other view starts at its top.
   const linked = !filtered && !byDate;
-  const matching = filterRoles(roles, active);
-  const shown = newOnly ? matching.filter((r) => visit?.newKeys.has(r.key)) : matching;
+  const { shown, suggestions } = boardResults(roles, active, newOnly ? visit?.newKeys ?? new Set<string>() : undefined);
   const groups = groupByCompany(shown);
   const datePages = byDate ? chunk(sortByPosted(shown)) : [];
   const companyPages = byDate ? [] : paginate(groups);
@@ -221,7 +228,7 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
       <article>
         <header>
           <h2>{heading(active, companies)}</h2>
-          <h3>
+          <h3 aria-live="polite" aria-atomic="true">
             {shown.length} {newOnly ? "new" : "open"} {shown.length === 1 ? "role" : "roles"}
             {query ? ` matching \u201c${query}\u201d` : ""}
           </h3>
@@ -315,12 +322,37 @@ export default function Board({ roles, companies, page = 1 }: { roles: Role[]; c
               );
             })
           ) : (
-            <p className="empty">
+            <div className="empty">
               No roles match.{" "}
+              {suggestions.length > 0 && filters === shownFilters && (
+                <>
+                  Try changing one filter:
+                  <ul className="suggestions">
+                    {suggestions.map(({ remove, to, count }) => {
+                      const label = (
+                        <>
+                          <span>{suggestionLabels[remove]}</span>
+                          <span>{count} {count === 1 ? "role" : "roles"} <span aria-hidden="true">→</span></span>
+                        </>
+                      );
+                      // New-only is stored in history, not the URL, so a link in a new tab would lose it.
+                      return (
+                        <li key={remove}>
+                          {newOnly ? (
+                            <button type="button" onClick={() => select(to, remove !== "newOnly")}>{label}</button>
+                          ) : (
+                            <FilterLink to={to} onSelect={select}>{label}</FilterLink>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
               <FilterLink to={{ sort: active.sort }} onSelect={(next) => select(next, false)}>
                 Clear filters
               </FilterLink>
-            </p>
+            </div>
           )}
           {hasMore ? (
             <p className="more" ref={moreRef}>
