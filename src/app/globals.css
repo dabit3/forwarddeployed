@@ -223,6 +223,19 @@ article > header p {
   color: var(--color-light-text-dim);
 }
 
+article > header .freshness {
+  font-size: var(--font-sm);
+}
+
+.freshness span {
+  display: block;
+  text-wrap: balance;
+}
+
+.freshness .warning {
+  color: var(--color-light-text);
+}
+
 article > header .sort {
   margin-top: var(--unit-sm);
   font-size: var(--font-sm);

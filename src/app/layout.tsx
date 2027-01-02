@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Forward Deployed",
-  description: "Forward deployed engineering roles, and nothing else. Refreshed hourly from public job boards.",
+  description: "Forward deployed engineering roles, and nothing else. Sourced from public job boards.",
 };
 
 export const viewport: Viewport = { themeColor: "#3d4340" };

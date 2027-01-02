@@ -7,7 +7,7 @@ import { fetchBoard, fetchGreenhouseDescription, resolveApplyUrl, type Company, 
 import { TransientError } from "./ats-request";
 import { activeCompanies, type CompanyRegistryEntry } from "./company-registry";
 import { assertSnapshotCoverage, boardForPosting, HISTORY_HOURS, HOUR, IncompleteSnapshotError, recoverBoards, type Board, type Snapshot } from "./snapshot";
-import { companyAliases, groupRoles, roleTitleKey, type Role } from "./roles";
+import { companyAliases, groupRoles, postingHref, roleTitleKey } from "./roles";
 
 export const REVALIDATE_SECONDS = HOUR / 1000;
 const CONCURRENCY = 16;
@@ -44,12 +44,17 @@ async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise
 async function readBoard(company: Company): Promise<Board> {
   try {
     const missingContext: string[] = [];
+    let permanentContextError: true | undefined;
     const jobs = company.ats === "greenhouse"
-      ? await fetchBoard(company, (id) => missingContext.push(id))
+      ? await fetchBoard(company, (id, transient) => {
+          if (transient) missingContext.push(id);
+          else permanentContextError = true;
+        })
       : await getBoard(company);
     return {
       jobs: jobs.map((job) => ({ ...job, descriptionHtml: undefined })),
       missingContext: missingContext.length ? missingContext : undefined,
+      permanentContextError,
     };
   } catch (err) {
     console.error(`board ${company.ats}/${company.slug} failed:`, err instanceof Error ? err.message : err);
@@ -99,14 +104,37 @@ const getBoards = cache(async () => {
   return { boards, current };
 });
 
-/** Every posting with its own detail page, including each city of a folded role. */
-export const getPostings = cache(async () => {
+const getCatalog = cache(async () => {
   const { boards, current } = await getBoards();
   assertSnapshotCoverage({ createdAt: current.createdAt, boards });
-  return Object.values(boards).flatMap((board) => board.jobs);
+  return { current, postings: Object.values(boards).flatMap((board) => board.jobs) };
 });
 
-export const getRoles = cache(async (): Promise<Role[]> => groupRoles(await getPostings(), aliases));
+/** Every posting with its own detail page, including each city of a folded role. */
+export const getPostings = cache(async () => (await getCatalog()).postings);
+
+export const getRoleSnapshot = cache(async () => {
+  const { current, postings } = await getCatalog();
+  const boards = Object.entries(current.boards);
+  const unavailableBoards: string[] = [];
+  const incompleteCompanies: string[] = [];
+  for (const [slug, board] of boards) {
+    const company = aliases.get(slug) ?? slug;
+    if (board.unavailable === false) unavailableBoards.push(company);
+    else if (board.unavailable || board.missingContext?.length || board.permanentContextError) incompleteCompanies.push(company);
+  }
+  // Only flag older listings that made it into the index, not every failed lookup.
+  const olderPostings = postings.filter((job) => {
+    const board = current.boards[job.companySlug];
+    return board.unavailable || board.missingContext?.includes(job.id);
+  }).map(postingHref);
+  return {
+    roles: groupRoles(postings, aliases),
+    freshness: { createdAt: current.createdAt, boardCount: boards.length, unavailableBoards, olderPostings, incompleteCompanies },
+  };
+});
+
+export const getRoles = cache(async () => (await getRoleSnapshot()).roles);
 
 async function getDescription(company: Company, id: string) {
   if (company.ats !== "greenhouse") {

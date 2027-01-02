@@ -513,7 +513,7 @@ function fromAshby(company: Company, j: AshbyJob): Job {
 }
 
 /** Fetches a company's board and returns only its forward deployed engineering roles. */
-export async function fetchBoard(company: Company, onMissingContext?: (id: string) => void): Promise<Job[]> {
+export async function fetchBoard(company: Company, onMissingContext?: (id: string, transient: boolean) => void): Promise<Job[]> {
   const slug = encodeURIComponent(company.slug);
   let jobs: Job[];
   if (company.ats === "greenhouse") {
@@ -541,8 +541,9 @@ export async function fetchBoard(company: Company, onMissingContext?: (id: strin
       if (company.ats === "greenhouse" && needsRoleContext(job.title) && !job.descriptionHtml) {
         try {
           job.descriptionHtml = await fetchGreenhouseDescription(company, job.id.slice(company.slug.length + 1));
+          if (!job.descriptionHtml?.trim()) onMissingContext?.(job.id, false);
         } catch (err) {
-          if (err instanceof TransientError) onMissingContext?.(job.id);
+          onMissingContext?.(job.id, err instanceof TransientError);
           console.error(`role context ${job.id} failed:`, err instanceof Error ? err.message : err);
         }
       }

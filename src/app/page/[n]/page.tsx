@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import Board from "@/components/Board";
-import { companies, getRoles } from "@/lib/jobs";
+import { companies, getRoleSnapshot } from "@/lib/jobs";
 import { groupByCompany, paginate } from "@/lib/roles";
 
 type Params = Promise<{ n: string }>;
@@ -9,7 +9,8 @@ type Params = Promise<{ n: string }>;
 export const revalidate = 3600;
 
 async function pageCount(): Promise<number> {
-  return paginate(groupByCompany(await getRoles())).length;
+  const { roles } = await getRoleSnapshot();
+  return paginate(groupByCompany(roles)).length;
 }
 
 export async function generateStaticParams(): Promise<{ n: string }[]> {
@@ -26,7 +27,7 @@ export default async function ListPage({ params }: { params: Params }) {
   const { n } = await params;
   const page = Number(n);
   if (page === 1) permanentRedirect("/");
-  const roles = await getRoles();
+  const { roles, freshness } = await getRoleSnapshot();
   if (!/^\d+$/.test(n) || page < 1 || page > paginate(groupByCompany(roles)).length) notFound();
-  return <Board roles={roles} companies={companies.map(({ slug, name }) => ({ slug, name }))} page={page} />;
+  return <Board roles={roles} freshness={freshness} companies={companies.map(({ slug, name }) => ({ slug, name }))} page={page} />;
 }

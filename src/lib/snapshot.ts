@@ -5,8 +5,10 @@ export const HISTORY_HOURS = 6;
 
 export interface Board {
   jobs: Job[];
+  /** Absent on success, true on transient errors and false on terminal errors (e.g. 404). */
   unavailable?: boolean;
   missingContext?: string[];
+  permanentContextError?: true;
 }
 
 export interface Snapshot {
