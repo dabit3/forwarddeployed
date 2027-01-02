@@ -3,9 +3,6 @@ export default function Footer() {
     <footer>
       <p>Sourced from public Greenhouse, Lever and Ashby boards</p>
       <p>
-        Design inspired by <a href="https://frankchimero.com/">frankchimero.com</a>
-      </p>
-      <p>
         <a className="github-link" href="https://github.com/dabit3/forwarddeployed">
           <svg className="github-logo" viewBox="0 0 16 16" aria-hidden="true">
             <path
