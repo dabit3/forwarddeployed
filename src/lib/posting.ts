@@ -7,6 +7,95 @@ export function workplaceLabel(job: Job) {
   return job.workplace ?? (job.remote ? "Remote available" : null);
 }
 
+function* descriptionBlocks(html: string) {
+  for (const block of html.split(/(<h[34]\b[^>]*>.*?<\/h[34]>)|<\/?(?:p|li|blockquote)\b[^>]*>/is)) {
+    if (!block) continue;
+    const text = decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+    const bold = /^(?:\s|<br\b[^>]*>)*<(?:strong|b)>/i.test(block);
+    const level = /^<h([34])\b(?: data-source-level="([1-6])")?/i.exec(block);
+    if (text) yield { text, heading: Number(level?.[2] ?? level?.[1] ?? 0), bold };
+  }
+}
+
+const percentage = /^(?:100|\d{1,2})(?:%? *(?:[-–—]|to) *(?:100|\d{1,2}))? *(?:%|percent)/;
+const interval = /^(?:(?:once|twice) )?every (?:\d+(?: *(?:[-–—]|to) *\d+)? )?(?:day|week|month|quarter|year)s?/;
+const frequency = /^(?:(?:once|twice|\d+ (?:days?|times?)) (?:a|per|each) (?:week|month|quarter|year)|weekly|monthly|quarterly|annually)/;
+
+function travelTerms(statement: string) {
+  const text = statement.toLowerCase().replace(/\.$/, "");
+  if (/^(?:no travel (?:is )?required|travel is not required)$/.test(text)) return text;
+  const terms =
+    /^(?:willing(?:ness)? to|ability to|(?:you )?must(?: be (?:willing|able) to)?|you(?:['’]ll| will)) travel (.+)$/.exec(text)?.[1] ??
+    /^this (?:role|position) (?:also )?(?:requires|will require) travel (.+)$/.exec(text)?.[1] ??
+    /^this (?:role|position) requires (.+) travel$/.exec(text)?.[1] ??
+    /^travel(?: (?:is )?(?:expected|required)|(?: requirements?)?:) (.+)$/.exec(text)?.[1] ??
+    /^travel (.+?) (?:is )?(?:required|expected)$/.exec(text)?.[1] ??
+    /^(.+?) travel (?:is )?(?:required|expected)$/.exec(text)?.[1];
+  if (!terms || /\b(?:optional|preferred|not|if|may|might|could)\b/.test(terms)) return null;
+  const value = terms.replace(/^(?:(?:up to|at least|about|around|approximately|roughly) |~ ?)/, "");
+  const amount = percentage.exec(value) ?? interval.exec(value) ?? frequency.exec(value);
+  if (!amount) return null;
+  const tail = value.slice(amount[0].length)
+    .replace(/^ of (?:(?:the|your) )?time/, "")
+    .replace(/\. varies by [a-z ,&-]+$/, "")
+    .replace(/ (?:required|as needed|\(as needed\))$/, "");
+  if (tail && !/^ (?:to|for|within) [a-z &-]*\b(?:customers?|clients?|sites?|field|offices?|country)\b[a-z &-]*$/.test(tail)) return null;
+  return terms;
+}
+
+/** Quote a complete requirement from this posting, never just a number near "travel". */
+export function travelExpectation(html: string): string | null {
+  const roleLabel = /^(?:(?:minimum |required |basic |key )?(?:requirements|qualifications|responsibilities)|required|about the role|work arrangements?|what we (?:look for|value|require)|what we['’]re looking for|what you(?:['’]ll)? (?:do|bring|need)):?$/i;
+  const example = /\b(?:examples?|sample|illustrative|hypothetical|(?:day|week) in the life|(?:another|other|previous) roles?)\b|\be\.g\.[,:]?$/i;
+  const optional = /\b(?:preferred|optional|nice[ -]to[ -]haves?)\b/i;
+  const benefit = /\b(?:benefits?|perks?|rewards?|allowances?|reimbursement|expenses?|insurance|discounts?|what we offer)\b/i;
+  let exclusion: { level: number; illustrative: boolean; ambiguous: boolean } | undefined;
+  let match: { statement: string; terms: string } | undefined;
+  for (const { text, heading, bold } of descriptionBlocks(html.replace(/<blockquote>.*?<\/blockquote>/gis, "<p></p>"))) {
+    const mentionsTravel = /\btravel\b/i.test(text);
+    const travelLabel = /^travel(?: requirements?)?:?$/i.test(text);
+    const mixed = mentionsTravel && /[.!?;] |\btravel\b.*\btravel\b/i.test(text);
+    const travelBenefit = /^travel (?:insurance|expenses?|allowances?|reimbursement|discounts?)(?: (?:is |are )?(?:100% |fully )?(?:covered|included|reimbursed))?[.!]?$/i.test(text);
+    if (mentionsTravel && benefit.test(text) && /\b(?:must|required|expected|on the road)\b/i.test(text)) return null;
+    if (exclusion) {
+      if (heading && heading <= exclusion.level) {
+        if (roleLabel.test(text)) exclusion = undefined;
+        else exclusion.ambiguous = true;
+      } else if (!heading && ((bold && !benefit.test(text)) || /^travel requirements?\b/i.test(text) ||
+        (!exclusion.illustrative && roleLabel.test(text)))) {
+        // Inline labels may signal a conflict, but can't establish a new role section.
+        exclusion.ambiguous = true;
+      }
+      if (exclusion?.ambiguous && mentionsTravel && !travelLabel && !travelBenefit) return null;
+      continue;
+    }
+    if (travelLabel) continue;
+    const illustrative = example.test(text);
+    const marker = optional.exec(text) ?? benefit.exec(text);
+    if (illustrative || marker || (mentionsTravel && /\be\.g\./i.test(text))) {
+      // ATS descriptions also use plain paragraphs for section labels and list introductions.
+      const sectionLabel = marker && (text === marker[0] + "." || (!/[.!?\d]/.test(text) &&
+        (marker.index === 0 || text.endsWith(marker[0]) || /\bincludes?$/i.test(text))));
+      if (heading || sectionLabel || text.endsWith(":") || (illustrative && !mentionsTravel)) {
+        exclusion = { level: heading || 6, illustrative, ambiguous: false };
+      } else if (mentionsTravel) {
+        // Only ignore an isolated example or travel benefit, not a mixed paragraph with another limit.
+        if (mixed || (!illustrative && !travelBenefit)) return null;
+      }
+      continue;
+    }
+    if (!mentionsTravel) continue;
+
+    // An unrecognized travel statement may set a different limit, even in a location line.
+    const statement = text.split(/(?<=\.) (?!Varies by )/i).at(-1)!;
+    if (heading || statement.length > 110 || /\btravel\b/i.test(text.slice(0, -statement.length))) return null;
+    const terms = travelTerms(statement);
+    if (!terms || (match && terms !== match.terms)) return null;
+    match ??= { statement, terms };
+  }
+  return match?.statement ?? null;
+}
+
 export function postingMetadata(job: Job): Metadata {
   const role = `${job.title} at ${job.company}`;
   const title = `${role} · Forward Deployed`;
@@ -74,10 +163,8 @@ export function postingJsonLd(job: Job, html: string): string | null {
   // Headings can contain restrictions, but don't establish eligibility on their own.
   const paragraphs: string[] = [];
   const headings: string[] = [];
-  for (const block of html.split(/(<h[34]\b[^>]*>.*?<\/h[34]>)|<\/?(?:p|li|blockquote)\b[^>]*>/is)) {
-    if (!block) continue;
-    const text = decodeEntities(block.replace(/<br\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
-    if (text) (/^<h[34]\b/i.test(block) ? headings : paragraphs).push(text);
+  for (const { text, heading } of descriptionBlocks(html)) {
+    (heading ? headings : paragraphs).push(text);
   }
   if (!paragraphs.length) return null;
   const date = new Date(job.firstPublishedAt);

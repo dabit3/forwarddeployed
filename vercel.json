@@ -7,7 +7,8 @@
       "devin/1795678796-skip-rejected-discovery-boards": false,
       "devin/1796629203-discover-rejections": false,
       "devin/1797406887-combine-multi-board-companies": false,
-      "devin/1796715619-fix-dead-boards": false
+      "devin/1796715619-fix-dead-boards": false,
+      "devin/1798099500-posting-travel": false
     }
   }
 }
